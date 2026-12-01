@@ -160,9 +160,9 @@ sudah terisi, dan keluarannya sudah berbentuk berkas yang bisa diimpor di layar 
 | Urutan aksi | tab dibuka lebih dulu, clipboard ditunggu sesudahnya | Sesudah `await`, peramban berhenti menghitungnya sebagai aksi klik dan memblokirnya sebagai pop-up |
 | Prompt di UI | tidak ada kotak prompt di layar impor | Guru tidak perlu memeriksa atau menyalin prompt sendiri: prefill dan clipboard dikerjakan otomatis, dan kotak 17 KB itu hanya menambah tinggi layar. Konsekuensinya, saat clipboard ditolak peramban, jalan satu-satunya adalah menekan "Buat soal" lagi, dan baris statusnya menyebut itu |
 | Sesudah "Buat soal" ditekan | mode impor pindah sendiri ke "Tempel teks", dan kotak tempelnya difokuskan | Hasil ChatGPT berupa teks di layar, bukan berkas, jadi tab "Unggah berkas" adalah pilihan yang salah untuk langkah berikutnya. Fokus dipindah ke kotaknya supaya Ctrl+V guru langsung masuk, bukan berhenti di tombol sakelar |
-| Batas panjang alamat | 30.000 karakter, diukur bukan ditebak | Uji 2026-09-28 di peramban: alamat `?q=` sepanjang 19.954 karakter dilayani normal (tanpa 414) dan isinya masih terbawa saat halaman dialihkan ke halaman masuk akun. Uji yang sama diulang untuk prompt yang tumbuh: alamat 20.494 karakter tetap normal, dan alamat tepat 30.000 karakter juga normal, jadi angka batasnya berdiri di atas bukti. Prompt sekarang 17.883 karakter |
+| Batas panjang alamat | 30.000 karakter, diukur bukan ditebak | Uji 2026-09-28 di peramban: alamat `?q=` sepanjang 19.954 karakter dilayani normal (tanpa 414) dan isinya masih terbawa saat halaman dialihkan ke halaman masuk akun. Uji yang sama diulang untuk prompt yang tumbuh: alamat 20.494 karakter tetap normal, dan alamat tepat 30.000 karakter juga normal, jadi angka batasnya berdiri di atas bukti. Prompt sekarang 26.068 karakter, alamatnya 29.565 karakter, jadi sisa ruang ke batas tinggal sekitar 435 karakter |
 | Status sesudah klik | satu baris yang menyebut apa yang benar-benar terjadi | Ada empat keadaan berbeda (prefill dan clipboard berhasil, salah satu gagal), dan pesan sukses palsu lebih buruk daripada tidak ada pesan sama sekali |
-| Tempat prompt | `src/soal-prompt.ts`, modul sendiri | 17 KB teks adalah data yang dikirim ke luar, bukan tata letak; mengubah prompt tidak perlu menyentuh layar |
+| Tempat prompt | `src/soal-prompt.ts`, modul sendiri | 26 KB teks adalah data yang dikirim ke luar, bukan tata letak; mengubah prompt tidak perlu menyentuh layar |
 | Jarak di layar impor | kelompok `.import-aside` dengan gap 12px di dalam, gap 32px dari lembar impor | Baris tombol, keterangan, dan status adalah satu urusan; tanpa pengelompokan, irama 32px layar itu memecahnya jadi tiga baris yang saling menjauh |
 | Dua cara memasukkan soal | sakelar "Unggah berkas" / "Tempel teks" 12px di atas lembar impor | Hasil AI ada di layar, bukan di berkas, jadi memaksa guru menyimpannya dulu menambah satu langkah yang bisa gagal. Sakelarnya rapat ke lembarnya karena keduanya satu kontrol |
 | Penanda tab terpilih | latar `pen-wash` ditambah garis bawah pena | Mengikuti pilihan Mode di layar Siap, dan warna sendirian tidak cukup untuk mengatakan "yang ini sedang dipakai" |
@@ -189,14 +189,17 @@ Keputusan yang menyertainya:
    (`src/types.ts`) dan template baru tidak memuat uraian. Pagar code block yang dibawa keluaran
    ChatGPT tetap aman: diuji 2026-09-28 dengan pagar berpenanda txt, dengan pagar tanpa penanda,
    dan dengan kalimat pembuka di atas pagar, ketiganya terbaca sebagai 3 soal yang sama.
-3. **Soal bergambar diminta ke AI lewat alamat online.** Keputusan 2026-09-28 (gambar hanya
-   ditambahkan guru) dibatalkan 2026-12-01: parser sudah menerima `Image: https://...`, jadi AI
-   diminta mencarikan gambar publik dan menulis alamat langsung ke berkasnya. Batasnya ditulis di
-   prompt (bagian 19): https langsung, boleh dipakai ulang, ada deskripsi sesudah `|`, maksimal
-   sepertiga soal, dan tidak mengarang alamat — kalau tidak ada yang cocok, soalnya tanpa gambar.
-   Alamat yang mati tetap berakhir sebagai papan "gambar tidak bisa dimuat", bukan slide rusak,
-   jadi kegagalan itu terlihat dan bisa diperbaiki guru di layar Siap.
-4. **Prompt ikut masuk bundel.** Teksnya 18,8 KB mentah (sekitar 6 KB gzip) dan ikut terbawa ke
+3. **Soal bergambar diminta ke AI lewat alamat online, jumlahnya per jenis soal.** Keputusan
+   2026-09-28 (gambar hanya ditambahkan guru) dibatalkan 2026-12-01: parser sudah menerima
+   `Image: https://...`, jadi AI diminta mencarikan gambar publik dan menulis alamat langsung ke
+   berkasnya. Pada hari yang sama jumlahnya dipisah: prompt menanyakan berapa soal pilihan ganda dan
+   berapa soal isian yang memakai gambar, karena kedua jenis soal punya jumlah berbeda dan batas
+   "sepertiga total soal" membuat permintaan guru tidak selalu bisa dipenuhi. Batasnya ditulis di
+   prompt (bagian 19): https langsung, boleh dipakai ulang, ada deskripsi sesudah `|`, dan tidak
+   mengarang alamat, kalau tidak ada yang cocok soalnya tanpa gambar. Alamat yang mati tetap
+   berakhir sebagai papan "gambar tidak bisa dimuat", bukan slide rusak, jadi kegagalan itu terlihat
+   dan bisa diperbaiki guru di layar Siap.
+4. **Prompt ikut masuk bundel.** Teksnya 25,5 KB mentah (sekitar 8,3 KB gzip) dan ikut terbawa ke
    `index.js`.
    Memuatnya sebagai potongan terpisah akan menghemat pemuatan pertama, tetapi `window.open` harus
    dipanggil sebelum ada `await`, jadi memuat potongan itu lebih dulu justru membatalkan tombolnya.
@@ -224,6 +227,17 @@ Keputusan yang menyertainya:
    butir di daftar periksa internal seksi 20 (nomor 38 dan 39) menagih aturan itu sebelum output
    ditampilkan. Permintaan ini menambah 823 karakter, karena itu alamat prefill diukur dan diuji
    ulang (lihat baris "Batas panjang alamat" di tabel atas).
+9. **Jumlah soal bergambar ditanyakan per jenis, dan gambarnya harus sesuai isi soal.** Permintaan
+   pemilik produk 2026-12-01: dialog menanyakan berapa soal pilihan ganda dan berapa soal isian yang
+   memakai gambar, lalu AI memastikan gambarnya relevan dengan hal yang ditanyakan, bukan dengan
+   mata pelajarannya. Contoh yang dipakai di prompt: soal matematika bersatuan meter memakai gambar
+   meteran atau pita ukur berskala meter, bukan penggaris berskala sentimeter. Aturannya masuk ke
+   bagian 19 sebagai subbagian "Gambar harus sesuai isi soal" (empat butir), dan daftar periksa
+   internal bagian 22 menagihnya di nomor 48 dan 49. Jumlah per jenis ditagih di nomor 44 dan 45,
+   setelah nomor 44 yang lama (batas sepertiga total soal) dihapus. Perubahan ini menambah 1.489
+   karakter prompt, jadi alamat prefill diukur ulang menjadi 29.565 karakter dan sisa ruang ke batas
+   30.000 tinggal sekitar 435 karakter. Konsekuensinya ditulis di `src/soal-prompt.ts`: penambahan
+   aturan berikutnya harus memangkas aturan lama yang tumpang tindih lebih dulu.
 
 ## Impor dari tautan Pastebin
 
@@ -241,7 +255,7 @@ guru sendiri, jadi kotak setinggi 180px hanya menambah tinggi layar tanpa dipaka
 | Label kolom | "Tautan Pastebin" | Menyebut layanannya apa adanya, karena hanya Pastebin yang dikenali |
 | Tombol | "Ambil soal" | Kata kerja yang sama bentuknya dengan "Baca soal" di tab sebelah |
 | Keadaan tombol | mati selama kolom kosong atau sedang mengambil, dengan alasan tertulis di baris status | Tombol mati tanpa penjelasan adalah teka-teki (R-26) |
-| Baris status | satu baris tetap: "Belum ada tautan." → "Mengambil teks dari tautan…" → jumlah soal, atau pesan galat bernada pena | Tinggi panel tidak melompat saat pengambilan selesai, dan kalimat sukses palsu tidak pernah muncul |
+| Baris status | satu baris tetap: "Belum ada tautan." â†’ "Mengambil teks dari tautanâ€¦" â†’ jumlah soal, atau pesan galat bernada pena | Tinggi panel tidak melompat saat pengambilan selesai, dan kalimat sukses palsu tidak pernah muncul |
 | Jalan mengambil | lewat `r.jina.ai`, bukan `fetch` langsung ke pastebin.com | Diuji 2026-09-29: pastebin.com tidak mengirim header CORS sama sekali (delapan endpoint dan delapan proxy diuji; hanya r.jina.ai yang menjawab) |
 | Header permintaan | `X-Return-Format: text` | Diuji pada hari yang sama: dengan header itu pembaca mengembalikan teks mentah apa adanya (1.595 karakter, sama dengan isi paste); tanpa itu balasannya dibungkus empat baris metadata |
 | Batas tunggu | 15 detik | Paste 20-an soal sekitar 2 KB; tanpa batas ini tombolnya bisa menggantung tanpa kabar |
@@ -394,7 +408,7 @@ yang sama dengan teks soal, dan opsi yang teksnya pindah baris turun satu tingka
 |---|---|---|
 | Satu kolom baca | `--lebar-kolom: min(64ch, 100%)` di `:root`, dibaca `.question-text`, `.answer-grid`, dan `.preview-question-text` | Sebelumnya teks soal berhenti di 64ch dan baris opsi di 72ch. Karena `ch` di baris opsi dihitung dari font 16 px milik grid, 72ch hanya 750 px sementara teks soal 1916 px; selisih itu terlihat begitu layar dilebarkan atau di-zoom out |
 | Font di `.answer-grid` | `font: var(--type-soal)` | `ch` dihitung dari font elemen itu sendiri, jadi kolom baru sama lebar hanya kalau ukuran hurufnya sama dengan teks soal. Baris dan gelembungnya tetap memasang font sendiri |
-| Patokan mengecil | `useTextLines` di `src/components/question-text.tsx`, kelas `answer-card__text--long` | Opsi yang **teksnya membuat baris baru** turun ke `0.85 × --ukuran-soal` (52 px menjadi 44,2 px di 1920x1080). Sebelum 2026-12-01 patokannya jumlah kata (`MAX_WORDS_OPSI_PENUH = 5`), dan aturan itu dihapus atas permintaan pemilik produk: opsi lima kata yang masih muat satu baris tetap seukuran teks soal, sedangkan opsi tiga kata yang membungkus ikut mengecil. Angka 5 tidak lagi ada di kode. Batasnya per baris, bukan per soal |
+| Patokan mengecil | `useTextLines` di `src/components/question-text.tsx`, kelas `answer-card__text--long` | Opsi yang **teksnya membuat baris baru** turun ke `0.85 Ã— --ukuran-soal` (52 px menjadi 44,2 px di 1920x1080). Sebelum 2026-12-01 patokannya jumlah kata (`MAX_WORDS_OPSI_PENUH = 5`), dan aturan itu dihapus atas permintaan pemilik produk: opsi lima kata yang masih muat satu baris tetap seukuran teks soal, sedangkan opsi tiga kata yang membungkus ikut mengecil. Angka 5 tidak lagi ada di kode. Batasnya per baris, bukan per soal |
 | Cara mengukur | `Range.getClientRects()` pada teksnya, dengan kelas pengecil dilepas sebentar | Jumlah baris dibaca dari hasil di layar, bukan dari jumlah kata: huruf besar, spasi, dan lebar kolom ikut menentukan. Melepas kelasnya saat mengukur mencegah aturan hidup-mati (teks yang mengecil lalu muat satu baris) |
 | Batas berlakunya | hanya layar lebih lebar dari 600 px | Ponsel sudah punya ukuran opsi sendiri di media query 600 px; aturan ini tidak ikut menimpanya |
 | Yang tidak berubah | kartu jawaban tengah, ponsel, `question-figure`, `short-answer-card` | Kartu tengah tetap memakai `--type-jawaban-tengah` supaya jawaban yang dipilih tidak mengecil; gambar dan isian singkat tidak diminta ikut berubah |
@@ -486,7 +500,7 @@ Voice: guru ke guru. Tenang, konkret, tanpa istilah marketing, tanpa tanda seru.
 - Angka ditulis sebagai angka: "30 detik", bukan "tiga puluh detik".
 - Sapa guru sebagai rekan kerja: "Cek 22 soal beserta jawabannya sebelum tampil di kelas", bukan
   "Optimalkan pengalaman belajar Anda".
-- Dilarang: em dash (`—`), kata pemanis (seamless, revolusioner, canggih, mudah sekali), dan klaim
+- Dilarang: em dash (`â€”`), kata pemanis (seamless, revolusioner, canggih, mudah sekali), dan klaim
   tanpa bukti.
 - Pesan error wajib menyebut apa yang salah dan soal nomor berapa, dalam bahasa Indonesia yang
   sederhana.
@@ -528,3 +542,4 @@ Tiga hal yang harus tetap ada supaya desain ini terasa milik QuizBoard, bukan te
 - [SELESAI 2026-10-13] Nasib GIF maskot: 20 berkas yang tidak dirujuk kode dihapus, `public/mascot.gif` dipertahankan (F-06, F-08, F-50).
 - [TANYA] Token `warning` yang menduplikasi `secondary`: digabung atau dibuat berbeda? (F-18)
 - [TANYA] Bentuk: keluarga pil untuk tombol dan radius untuk kartu resmi dipertahankan? (F-21)
+

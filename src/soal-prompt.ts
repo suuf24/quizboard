@@ -22,6 +22,11 @@
  * dari internet (bagian 19), karena parser sudah menerima `Image: https://...` dan presentasi sudah
  * menaruh gambar di kolom kiri. Aturan multi-baris juga berubah dari "hanya kalau perlu" menjadi
  * "selalu sertakan satu atau dua soal", supaya tata letak dua baris ikut terlihat saat kuis dicoba.
+ *
+ * Perubahan 2026-12-01 (lanjutan): jumlah soal bergambar sekarang ditanyakan terpisah untuk pilihan
+ * ganda dan isian, karena keduanya dihitung dari jumlah soal yang berbeda. Bagian 19 juga meminta
+ * gambarnya relevan dengan hal yang ditanyakan, bukan sekadar relevan dengan mata pelajarannya:
+ * soal bersatuan meter memakai gambar meteran yang memang berskala meter.
  */
 
 import { TEMPLATE_CONTOH } from './template-contoh.js';
@@ -112,7 +117,29 @@ Tanyakan:
 
 > Apakah soal boleh memakai gambar? Jika Ya, saya carikan gambarnya dari internet dan soal bergambar ikut dibuatkan.
 >
-> Jawab: Ya atau Tidak. Jika Ya, sebutkan berapa soal yang ingin memakai gambar.
+> Jawab: Ya atau Tidak.
+
+Tunggu jawaban pengguna.
+
+Jika jawabannya Tidak, lewati Pertanyaan 9 dan Pertanyaan 10.
+
+## Pertanyaan 9
+
+Tanyakan:
+
+> Berapa soal pilihan ganda yang ingin memakai gambar?
+>
+> Jumlahnya tidak boleh lebih dari jumlah soal pilihan ganda yang Anda minta. Jawab dengan angka.
+
+Tunggu jawaban pengguna.
+
+## Pertanyaan 10
+
+Tanyakan:
+
+> Berapa soal isian yang ingin memakai gambar?
+>
+> Jumlahnya tidak boleh lebih dari jumlah soal isian yang Anda minta. Jawab dengan angka.
 
 Tunggu jawaban pengguna.
 
@@ -171,7 +198,7 @@ Periksa:
 11. Jika HOTS = Ya, persentase HOTS harus lebih dari 0%.
 12. Jumlah setiap jenis soal merupakan angka yang valid.
 13. Status pemakaian gambar jelas.
-14. Jika gambar = Ya, jumlah soal bergambar tidak lebih dari sepertiga total soal.
+14. Jika gambar = Ya, jumlah soal bergambar pilihan ganda dan jumlah soal bergambar isian masing-masing jelas, berupa angka, dan tidak lebih dari jumlah soal jenis itu.
 15. Jika gambar = Tidak, tidak ada satu pun baris Image: di output.
 16. Tidak ada informasi penting yang ambigu.
 
@@ -202,7 +229,9 @@ Gunakan format seperti:
 > Pilihan ganda: 20
 > Isian: 5
 > HOTS: Ya
-> Gambar: Ya, 6 soal
+> Gambar: Ya
+> Pilihan ganda bergambar: 4
+> Isian bergambar: 1
 >
 > Tingkat kesulitan:
 > Mudah: 20%
@@ -261,6 +290,7 @@ Buat soal sesuai:
 - Semua sub bab
 - Kelas/jenjang
 - Jumlah masing-masing jenis soal
+- Jumlah soal bergambar pilihan ganda dan jumlah soal bergambar isian
 - Persentase tingkat kesulitan
 - Penggunaan HOTS
 
@@ -292,7 +322,7 @@ Soal tidak boleh terasa monoton. Aturan:
 5. Isian singkat jangan semuanya berbentuk kalimat yang sama.
 6. Dua soal berurutan tidak boleh memakai contoh, tokoh, atau angka yang sama.
 7. Variasikan kata kerja pertanyaannya: sebutkan, jelaskan, hitung, bandingkan, pilih, dan tentukan.
-8. Selalu sertakan satu atau dua soal yang ditulis lebih dari satu baris (bagian 16), supaya tampilan soal dua baris ikut terlihat saat kuis dicoba di kelas.
+8. Selalu sertakan satu atau dua soal yang ditulis lebih dari satu baris (bagian 15), supaya tampilan soal dua baris ikut terlihat saat kuis dicoba di kelas.
 
 ---
 
@@ -754,9 +784,16 @@ Jangan menggabungkan dua soal tanpa pemisah baris yang jelas.
 
 Gambar dipakai hanya kalau gambar itu memang menambah pemahaman: diagram, grafik, peta, foto benda, atau ilustrasi yang menjadi dasar pertanyaan. Jangan menambahkan gambar hiasan yang tidak ditanyakan.
 
+## Gambar harus sesuai isi soal
+
+1. Cari gambar untuk hal yang ditanyakan, bukan gambar untuk mata pelajarannya. Soal matematika bisa memakai gambar meteran, timbangan, atau bangun datar, tergantung yang ditanyakan.
+2. Contoh: soal matematika memakai satuan meter. Gambar yang dipakai adalah meteran atau pita ukur berskala meter, bukan penggaris berskala sentimeter.
+3. Periksa isi gambar sebelum menulis alamatnya: satuan, angka, dan labelnya harus sama dengan yang disebut soal.
+4. Deskripsi sesudah tanda | menyebut hal yang menentukan, misalnya "Meteran dengan skala meter dari 0 sampai 3".
+
 Cara menulis:
 
-1. Satu baris \`Image: <alamat> | <deskripsi>\` diletakkan setelah baris soal dan baris lanjutannya, sebelum baris opsi pertama.
+1. Satu baris \`Image: <alamat> | <deskripsi>\` diletakkan setelah baris soal dan baris lanjutannya, sebelum baris opsi pertama. Pada soal isian, letakkan sebelum baris Answer:.
 2. Alamatnya harus alamat langsung ke berkas gambar, diawali \`https://\`, dan bisa dibuka tanpa login. Bukan alamat halaman web yang menampilkan gambar, bukan alamat hasil pencarian.
 3. Setelah tanda \`|\`, tulis deskripsi singkat dalam bahasa Indonesia tentang apa yang terlihat. Deskripsi ini dibacakan untuk siswa tunanetra, jadi tidak boleh kosong dan tidak boleh menyalin pertanyaannya.
 4. Maksimal 3 gambar per soal. Lebih dari satu gambar hanya kalau soal memang membandingkan beberapa gambar.
@@ -870,10 +907,13 @@ Pastikan:
 41. Ada satu atau dua soal multi-baris di dalam output.
 42. Setiap baris Image: memakai alamat https:// langsung ke berkas gambar, bukan alamat halaman web.
 43. Setiap baris Image: memiliki deskripsi sesudah tanda |.
-44. Jumlah soal bergambar sesuai jawaban pengguna dan tidak lebih dari sepertiga total soal.
-45. Tidak ada baris Image: yang menunjuk nama berkas lokal.
-46. Tidak ada pertanyaan yang menyebut posisi gambar ("di atas" atau "di bawah").
-47. Jika pengguna menjawab Tidak untuk gambar, tidak ada satu pun baris Image: di output.
+44. Jumlah soal bergambar pilihan ganda persis sesuai jawaban pengguna.
+45. Jumlah soal bergambar isian persis sesuai jawaban pengguna.
+46. Tidak ada baris Image: yang menunjuk nama berkas lokal.
+47. Tidak ada pertanyaan yang menyebut posisi gambar ("di atas" atau "di bawah").
+48. Setiap gambar berhubungan langsung dengan hal yang ditanyakan di soalnya.
+49. Soal yang menyebut satuan, angka, atau label memakai gambar yang memuat satuan, angka, atau label yang sama.
+50. Jika pengguna menjawab Tidak untuk gambar, tidak ada satu pun baris Image: di output.
 
 ---
 
@@ -917,19 +957,21 @@ Isi code block itu adalah sumber soal mentah yang siap dicopy paste ke aplikasi 
 /**
  * Batas panjang alamat yang masih dicoba untuk mengisi kolom pesan ChatGPT.
  *
- * Prompt di atas 24.518 karakter, dan sesudah di-encode menjadi alamat 27.863 karakter (diukur
- * 2026-12-01, sesudah aturan soal bergambar ditambahkan). Bentuk alamatnya sendiri sudah diuji
- * 2026-09-28 di peramban: alamat sepanjang itu dilayani normal oleh Cloudflare (tanpa 414), dan
- * promptnya masih terbawa utuh saat halaman dialihkan ke halaman masuk akun.
+ * Prompt di atas 26.068 karakter, dan sesudah di-encode menjadi alamat 29.565 karakter (diukur
+ * 2026-12-01, sesudah jumlah soal bergambar ditanyakan terpisah per jenis soal dan aturan gambar
+ * relevan ditambahkan). Bentuk alamatnya sendiri sudah diuji 2026-09-28 di peramban: alamat
+ * sepanjang itu dilayani normal oleh Cloudflare (tanpa 414), dan promptnya masih terbawa utuh saat
+ * halaman dialihkan ke halaman masuk akun.
  *
- * Sisa ruang ke batas 30.000 sekarang sekitar 2.100 karakter alamat, kira-kira 1.900 karakter
- * prompt. Penambahan aturan berikutnya perlu diukur ulang, bukan ditambahkan tanpa menghitung.
+ * Sisa ruang ke batas 30.000 sekarang sekitar 435 karakter alamat, kira-kira 383 karakter prompt.
+ * Itu tidak cukup untuk satu aturan baru yang utuh, jadi penambahan berikutnya harus memangkas
+ * aturan lama yang tumpang tindih lebih dulu, bukan langsung menambah.
  *
  * Batasnya sendiri bukan tebakan: pada uji yang sama, alamat tepat 30.000 karakter juga dilayani
  * normal, jadi angka di bawah ini adalah titik yang sudah dibuktikan.
  *
  * Setiap penambahan aturan berikutnya diukur ulang, dan angka di komentar ini diperbarui bersama
- * hasilnya. Batas 30.000 di bawah tetap di atas alamat 22.016 karakter yang sekarang.
+ * hasilnya. Batas 30.000 di bawah tetap di atas alamat 29.565 karakter yang sekarang.
  *
  * Di atas batas, tombolnya tetap jalan lewat clipboard dan guru diberi tahu apa yang harus
  * dilakukan.
