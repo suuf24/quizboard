@@ -12,7 +12,19 @@
  * teks mentah berkas .txt yang siap copy paste (tanpa Markdown di dalamnya, tanpa kata di luarnya),
  * aturan variasi soal ditambahkan supaya hasilnya tidak monoton, dan sisa sebutan jenis soal uraian
  * dihapus karena aplikasi hanya mengenal pilihan ganda dan isian (`src/types.ts`).
+ *
+ * Perubahan 2026-11-23: aturan soal lebih dari satu baris ditambahkan (bagian 15) karena parser
+ * sekarang menyimpan baris lanjutan sebagai bagian soal yang sama (`src/parser.ts`). Baris lanjutan
+ * yang diawali penanda lain akan dibaca sebagai opsi, jawaban, gambar, atau soal baru, jadi batas
+ * itu ditulis eksplisit supaya AI tidak menghasilkan berkas yang salah baca.
+ *
+ * Perubahan 2026-12-01: AI sekarang boleh membuat soal bergambar dan mencarikan gambarnya sendiri
+ * dari internet (bagian 19), karena parser sudah menerima `Image: https://...` dan presentasi sudah
+ * menaruh gambar di kolom kiri. Aturan multi-baris juga berubah dari "hanya kalau perlu" menjadi
+ * "selalu sertakan satu atau dua soal", supaya tata letak dua baris ikut terlihat saat kuis dicoba.
  */
+
+import { TEMPLATE_CONTOH } from './template-contoh.js';
 
 export const CHATGPT_URL = 'https://chatgpt.com/';
 
@@ -94,6 +106,16 @@ Tanyakan:
 
 Tunggu jawaban pengguna.
 
+## Pertanyaan 8
+
+Tanyakan:
+
+> Apakah soal boleh memakai gambar? Jika Ya, saya carikan gambarnya dari internet dan soal bergambar ikut dibuatkan.
+>
+> Jawab: Ya atau Tidak. Jika Ya, sebutkan berapa soal yang ingin memakai gambar.
+
+Tunggu jawaban pengguna.
+
 ---
 
 # 2. PERSENTASE TINGKAT KESULITAN
@@ -148,7 +170,10 @@ Periksa:
 10. Jika HOTS = Tidak, persentase HOTS harus 0%.
 11. Jika HOTS = Ya, persentase HOTS harus lebih dari 0%.
 12. Jumlah setiap jenis soal merupakan angka yang valid.
-13. Tidak ada informasi penting yang ambigu.
+13. Status pemakaian gambar jelas.
+14. Jika gambar = Ya, jumlah soal bergambar tidak lebih dari sepertiga total soal.
+15. Jika gambar = Tidak, tidak ada satu pun baris Image: di output.
+16. Tidak ada informasi penting yang ambigu.
 
 Jika terdapat data yang salah atau belum lengkap:
 
@@ -177,6 +202,7 @@ Gunakan format seperti:
 > Pilihan ganda: 20
 > Isian: 5
 > HOTS: Ya
+> Gambar: Ya, 6 soal
 >
 > Tingkat kesulitan:
 > Mudah: 20%
@@ -266,6 +292,7 @@ Soal tidak boleh terasa monoton. Aturan:
 5. Isian singkat jangan semuanya berbentuk kalimat yang sama.
 6. Dua soal berurutan tidak boleh memakai contoh, tokoh, atau angka yang sama.
 7. Variasikan kata kerja pertanyaannya: sebutkan, jelaskan, hitung, bandingkan, pilih, dan tentukan.
+8. Selalu sertakan satu atau dua soal yang ditulis lebih dari satu baris (bagian 16), supaya tampilan soal dua baris ikut terlihat saat kuis dicoba di kelas.
 
 ---
 
@@ -613,7 +640,40 @@ Jangan menggunakan komentar untuk memberikan:
 
 ---
 
-# 15. STRUKTUR SOAL PILIHAN GANDA
+# 15. SOAL LEBIH DARI SATU BARIS
+
+Soal boleh ditulis lebih dari satu baris. Pakai ini hanya kalau susunannya memang lebih jelas dipisah, misalnya data, kutipan, atau langkah pengerjaan.
+
+Aturannya:
+
+1. Baris pertama soal tetap baris bernomor, ditulis angka lalu titik, diikuti awal pertanyaan.
+2. Baris lanjutan ditulis tepat di bawahnya, sebelum baris opsi, baris Image:, dan baris Answer:.
+3. Baris lanjutan tidak boleh diawali:
+   - A., B., C., atau D. (akan dibaca sebagai pilihan jawaban)
+   - Answer: (akan dibaca sebagai kunci jawaban)
+   - Image: atau Gambar: (akan dibaca sebagai gambar soal)
+   - # (akan dibaca sebagai komentar)
+   - angka diikuti titik (akan dibaca sebagai soal baru)
+4. Jangan memecah satu kalimat menjadi beberapa baris. Satu baris lanjutan harus berisi satu kesatuan yang utuh, karena baris baru ditampilkan apa adanya.
+5. Tetap beri satu baris kosong setelah Answer: sebelum soal berikutnya.
+6. Setiap kuis wajib memuat satu atau dua soal seperti ini, walaupun materinya sederhana. Tujuannya untuk uji coba: guru bisa melihat sendiri apakah baris kedua, ketiga, dan opsi yang membungkus masih terbaca di proyektor kelasnya.
+
+Contoh:
+
+2. Perhatikan data hasil pengukuran berikut.
+Data: 12, 15, 15, 18, 20, 22
+Berapa nilai tengah (median) dari data tersebut?
+A. 15
+B. 16
+C. 17
+D. 18
+Answer: A
+
+Contoh di atas adalah satu soal yang terdiri dari tiga baris: kalimat pembuka, data, dan pertanyaan. Spasi di awal baris diabaikan.
+
+---
+
+# 16. STRUKTUR SOAL PILIHAN GANDA
 
 Setiap soal pilihan ganda harus mengikuti struktur berikut:
 
@@ -648,7 +708,7 @@ Answer: B
 
 ---
 
-# 16. STRUKTUR SOAL ISIAN
+# 17. STRUKTUR SOAL ISIAN
 
 Setiap soal isian harus mengikuti struktur:
 
@@ -664,9 +724,11 @@ Tidak boleh memberikan pilihan A-D pada soal isian.
 
 ---
 
-# 17. PEMISAH ANTAR SOAL
+# 18. PEMISAH ANTAR SOAL
 
 Berikan satu baris kosong setelah setiap soal agar file mudah dibaca.
+
+Soal boleh ditulis lebih dari satu baris bila pertanyaannya panjang. Baris lanjutan ditulis tanpa penanda apa pun, dan tidak diawali A., B., C., D., Answer:, Image:, Gambar:, #, atau angka diikuti titik.
 
 Contoh:
 
@@ -688,7 +750,40 @@ Jangan menggabungkan dua soal tanpa pemisah baris yang jelas.
 
 ---
 
-# 18. FORMAT OUTPUT FINAL
+# 19. ATURAN SOAL BERGAMBAR
+
+Gambar dipakai hanya kalau gambar itu memang menambah pemahaman: diagram, grafik, peta, foto benda, atau ilustrasi yang menjadi dasar pertanyaan. Jangan menambahkan gambar hiasan yang tidak ditanyakan.
+
+Cara menulis:
+
+1. Satu baris \`Image: <alamat> | <deskripsi>\` diletakkan setelah baris soal dan baris lanjutannya, sebelum baris opsi pertama.
+2. Alamatnya harus alamat langsung ke berkas gambar, diawali \`https://\`, dan bisa dibuka tanpa login. Bukan alamat halaman web yang menampilkan gambar, bukan alamat hasil pencarian.
+3. Setelah tanda \`|\`, tulis deskripsi singkat dalam bahasa Indonesia tentang apa yang terlihat. Deskripsi ini dibacakan untuk siswa tunanetra, jadi tidak boleh kosong dan tidak boleh menyalin pertanyaannya.
+4. Maksimal 3 gambar per soal. Lebih dari satu gambar hanya kalau soal memang membandingkan beberapa gambar.
+5. Jangan menulis nama berkas lokal seperti \`Image: diagram.png\`. Guru tidak menerima berkasnya dari Anda, dan gambar itu akan tampil sebagai papan "belum dipasang".
+6. Di layar lebar gambar tampil di kolom kiri slide dan pertanyaannya di kolom kanan, sedangkan di layar sempit gambar ada di atas soal. Jangan menulis "gambar di atas" atau "gambar di bawah"; tulis "gambar berikut" atau "diagram berikut".
+
+Mencari gambar:
+
+1. Gunakan pencarian yang tersedia bagi Anda, lalu pilih gambar yang boleh dipakai ulang: Wikimedia Commons, situs pemerintah, atau repositori terbuka.
+2. Buka halaman gambar itu dan ambil alamat berkasnya sendiri (berakhiran .jpg, .jpeg, .png, .webp, .gif, atau .svg), bukan alamat halaman yang menampilkannya.
+3. Jangan mengarang alamat. Kalau tidak ada gambar yang benar-benar cocok dan bisa dibuka, buat soalnya tanpa gambar dan jangan menulis baris Image: sama sekali.
+4. Jangan memakai gambar berwatermark, gambar berhak cipta, atau tangkapan layar produk berbayar.
+5. Jangan memakai alamat yang mengandung parameter sesi atau token, misalnya \`?token=\` atau \`&auth=\`.
+
+Contoh:
+
+5. Perhatikan diagram sistem pernapasan berikut. Bagian yang ditunjuk anak panah adalah?
+Image: https://upload.wikimedia.org/wikipedia/commons/thumb/8/8f/Respiratory_system_complete_numbered.svg/640px-Respiratory_system_complete_numbered.svg.png | Diagram sistem pernapasan manusia dengan nomor pada setiap bagian
+A. Bronkus
+B. Alveolus
+C. Trakea
+D. Diafragma
+Answer: B
+
+---
+
+# 20. FORMAT OUTPUT FINAL
 
 Setelah soal selesai dibuat, seluruh hasil harus menjadi SATU OUTPUT UTUH.
 
@@ -718,36 +813,15 @@ WAJIB:
 
 ---
 
-# 19. OUTPUT DIMULAI DAN BERAKHIR
+# 21. OUTPUT DIMULAI DAN BERAKHIR
 
 Output final harus berupa satu code block berisi source code .txt yang bisa copy paste langsung, persis mengikuti isi template dibawah ini:
 
-Title: IPA - Campuran Soal
-
-# Baris yang diawali # adalah komentar, abaikan saja
-
-# Soal pilihan ganda: 4 opsi A-D + Answer: huruf
-1. Organ tubuh utama yang berfungsi dalam sistem pernapasan manusia adalah?
-A. Jantung
-B. Paru-paru
-C. Lambung
-D. Ginjal
-Answer: B
-
-2. Proses pertukaran oksigen dan karbon dioksida di dalam tubuh disebut?
-A. Pencernaan
-B. Peredaran darah
-C. Pernapasan
-D. Pembuangan
-Answer: C
-
-# Soal isian singkat: tanpa opsi, langsung Answer: teks jawaban
-3. Lambang kimia air adalah...
-Answer: H2O
+${TEMPLATE_CONTOH}
 
 ---
 
-# 20. PEMERIKSAAN INTERNAL
+# 22. PEMERIKSAAN INTERNAL
 
 Sebelum menampilkan output final, lakukan pemeriksaan internal.
 
@@ -792,10 +866,18 @@ Pastikan:
 37. Tidak ada satu kata pun di luar code block.
 38. Tidak ada kalimat pembuka soal yang terulang.
 39. Bentuk dan konteks soal bervariasi, tidak monoton, dan tidak membosankan.
+40. Baris lanjutan soal tidak diawali A., B., C., D., Answer:, Image:, Gambar:, #, atau angka diikuti titik.
+41. Ada satu atau dua soal multi-baris di dalam output.
+42. Setiap baris Image: memakai alamat https:// langsung ke berkas gambar, bukan alamat halaman web.
+43. Setiap baris Image: memiliki deskripsi sesudah tanda |.
+44. Jumlah soal bergambar sesuai jawaban pengguna dan tidak lebih dari sepertiga total soal.
+45. Tidak ada baris Image: yang menunjuk nama berkas lokal.
+46. Tidak ada pertanyaan yang menyebut posisi gambar ("di atas" atau "di bawah").
+47. Jika pengguna menjawab Tidak untuk gambar, tidak ada satu pun baris Image: di output.
 
 ---
 
-# 21. ATURAN FINAL - JANGAN DILANGGAR
+# 23. ATURAN FINAL - JANGAN DILANGGAR
 
 SELAMA PROSES DIALOG:
 
@@ -835,15 +917,19 @@ Isi code block itu adalah sumber soal mentah yang siap dicopy paste ke aplikasi 
 /**
  * Batas panjang alamat yang masih dicoba untuk mengisi kolom pesan ChatGPT.
  *
- * Prompt di atas 17.883 karakter, dan sesudah di-encode menjadi alamat 20.494 karakter. Angka itu
- * diukur dan diuji 2026-09-28 di peramban: alamat sepanjang itu dilayani normal oleh Cloudflare
- * (tanpa 414), dan promptnya masih terbawa utuh saat halaman dialihkan ke halaman masuk akun.
+ * Prompt di atas 24.518 karakter, dan sesudah di-encode menjadi alamat 27.863 karakter (diukur
+ * 2026-12-01, sesudah aturan soal bergambar ditambahkan). Bentuk alamatnya sendiri sudah diuji
+ * 2026-09-28 di peramban: alamat sepanjang itu dilayani normal oleh Cloudflare (tanpa 414), dan
+ * promptnya masih terbawa utuh saat halaman dialihkan ke halaman masuk akun.
+ *
+ * Sisa ruang ke batas 30.000 sekarang sekitar 2.100 karakter alamat, kira-kira 1.900 karakter
+ * prompt. Penambahan aturan berikutnya perlu diukur ulang, bukan ditambahkan tanpa menghitung.
  *
  * Batasnya sendiri bukan tebakan: pada uji yang sama, alamat tepat 30.000 karakter juga dilayani
  * normal, jadi angka di bawah ini adalah titik yang sudah dibuktikan.
  *
- * Karena prompt sekarang sudah 17.883 karakter, setiap penambahan aturan berikutnya diukur ulang,
- * dan angka di komentar ini diperbarui bersama hasil ujinya.
+ * Setiap penambahan aturan berikutnya diukur ulang, dan angka di komentar ini diperbarui bersama
+ * hasilnya. Batas 30.000 di bawah tetap di atas alamat 22.016 karakter yang sekarang.
  *
  * Di atas batas, tombolnya tetap jalan lewat clipboard dan guru diberi tahu apa yang harus
  * dilakukan.

@@ -1,9 +1,9 @@
 @echo off
-title QuizBoard - Classroom Quiz Player
+title QuizBoard - Papan Kuis Kelas
 cd /d "%~dp0"
 
 echo ============================================
-echo   QuizBoard - Classroom Quiz Player
+echo   QuizBoard - Papan Kuis Kelas
 echo ============================================
 echo.
 

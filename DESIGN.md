@@ -31,8 +31,14 @@ Dial: **ENERGY 2 / RHYTHM 2 / MOTION 2**
   reveal jawaban punya alasan UX masing-masing. Hindari animasi loop yang tidak menjawab kebutuhan.
 
 Penyimpangan yang diketahui terhadap dial ini dicatat di `anti-slop/audit-001-2026-09-16.md`:
-21 GIF maskot berjalan melintasi layar 14 detik dari tiap 17 detik (F-06) dan `fade-in-up` pada 11
-elemen setup (F-07). Keduanya di atas MOTION 2 dan menunggu keputusan.
+`fade-in-up` pada 11 elemen setup (F-07) masih di atas MOTION 2 dan menunggu keputusan. Penyimpangan
+yang lebih besar, 21 GIF maskot berjalan melintasi layar 14 detik dari tiap 17 detik (F-06), sudah
+selesai: 20 GIF yang tidak pernah dirujuk kode dihapus 2026-10-13, dan yang tersisa hanya
+`public/mascot.gif` di layar selesai.
+
+Guru juga bisa menenangkan gerak tanpa menyentuh setelan sistem: sakelar **Gerak tenang** di
+Pengaturan lanjutan memasang `data-motion="calm"` di root, dan kontrak `prefers-reduced-motion` yang
+sudah ada dipakai ulang untuk nilai itu, bukan ditambah kontrak kedua (F-63).
 
 ## Palet
 
@@ -54,6 +60,9 @@ aksen yang muncul di mana-mana berhenti jadi aksen.
 Container pastel (`primary-container` lavender, `secondary-container` amber, `tertiary-container`
 mint, `error-container` pink) hanya boleh jadi latar chip atau badge milik perannya sendiri, satu
 kali pakai per peran. Lihat F-18 di audit untuk keputusan yang masih menggantung.
+
+Alias `--md-sys-color-*` di `src/App.css` dipertahankan sampai jumlah pemakainya nol; penggantiannya
+dilakukan per layar, bukan sekaligus (F-61).
 
 ## Mode gelap
 
@@ -106,7 +115,9 @@ angka `vh` yang ditebak, melainkan sisa ruang yang benar-benar ada di layar itu.
 | Tinggi panggung | `flex: 1` dengan lantai `clamp(96px, 16vh, 200px)` | Potret tinggi tidak mendorong opsi keluar layar, dan teks soal yang panjang tidak membuat gambar menghilang |
 | Skala gambar | `object-fit: contain` | Rasio asli dijaga: tidak ada gambar gepeng atau terpotong, tanpa ruang kosong di dalam gambar |
 | Gambar kecil | ikut membesar sampai batas panggung | Keterbacaan dari baris belakang menang atas kemurnian piksel; ujung atasnya dijaga batas 1600 px saat impor |
-| Satu gambar | memakai seluruh panggung, tepi kiri sejajar teks soal | Satu tepi tetap yang dipegang mata, sama seperti aturan teks soal |
+| Satu gambar | panggung persegi di kolom kiri, teks dan opsi di kolom kanan (layar 1101 px ke atas) | Guru memilih gambar karena gambarnya yang jadi pertanyaan; menumpuknya di atas teks mendorong baris opsi terakhir ke bar kontrol saat teksnya dua baris |
+| Panggung persegi | `aspect-ratio: 1 / 1`, lebar maksimal `56vh` | Bentuk yang sama untuk semua soal bergambar, dan tingginya tidak pernah melebihi ruang yang tersedia, termasuk di 1280x720 |
+| Posisi gambar | kolom kiri, dipusatkan; teks dan opsi rata kiri di kolom kanan | Arah baca "ini gambarnya, ini yang ditanyakan" tanpa mata bolak-balik |
 | Dua atau tiga gambar | berbagi ruang rata, masing-masing dipusatkan di bagiannya | Dua diagram dibaca sebagai satu pasangan; batasnya tiga karena di atas itu satu slide tidak lagi terbaca |
 | Bingkai | tidak ada | Latar lembar sudah jadi bidang pemisah, dan bingkai hanya menambah garis yang tidak membawa informasi |
 | Ruang bar kontrol | `--kontrol-tinggi` (68px, 114px di ponsel) disisihkan di bawah area soal | Bar kontrol `position: fixed`; tanpa ruang itu panggung yang fleksibel mendorong opsi ke bawah bar |
@@ -178,10 +189,14 @@ Keputusan yang menyertainya:
    (`src/types.ts`) dan template baru tidak memuat uraian. Pagar code block yang dibawa keluaran
    ChatGPT tetap aman: diuji 2026-09-28 dengan pagar berpenanda txt, dengan pagar tanpa penanda,
    dan dengan kalimat pembuka di atas pagar, ketiganya terbaca sebagai 3 soal yang sama.
-3. **Aturan `Image:` tidak diminta ke AI.** Soal bergambar tetap ditambahkan guru di berkasnya,
-   karena AI tidak bisa menyediakan berkas gambarnya: baris `Image:` yang menunjuk nama berkas yang
-   tidak ada hanya memindahkan pekerjaan guru ke layar Siap, bukan menghilangkannya.
-4. **Prompt ikut masuk bundel.** Teksnya 17,1 KB mentah (sekitar 6 KB gzip) dan ikut terbawa ke
+3. **Soal bergambar diminta ke AI lewat alamat online.** Keputusan 2026-09-28 (gambar hanya
+   ditambahkan guru) dibatalkan 2026-12-01: parser sudah menerima `Image: https://...`, jadi AI
+   diminta mencarikan gambar publik dan menulis alamat langsung ke berkasnya. Batasnya ditulis di
+   prompt (bagian 19): https langsung, boleh dipakai ulang, ada deskripsi sesudah `|`, maksimal
+   sepertiga soal, dan tidak mengarang alamat — kalau tidak ada yang cocok, soalnya tanpa gambar.
+   Alamat yang mati tetap berakhir sebagai papan "gambar tidak bisa dimuat", bukan slide rusak,
+   jadi kegagalan itu terlihat dan bisa diperbaiki guru di layar Siap.
+4. **Prompt ikut masuk bundel.** Teksnya 18,8 KB mentah (sekitar 6 KB gzip) dan ikut terbawa ke
    `index.js`.
    Memuatnya sebagai potongan terpisah akan menghemat pemuatan pertama, tetapi `window.open` harus
    dipanggil sebelum ada `await`, jadi memuat potongan itu lebih dulu justru membatalkan tombolnya.
@@ -278,6 +293,10 @@ Keputusan yang menyertainya:
 
 ## Opsi pilihan ganda sama besar dengan teks soal (tanpa batas kata)
 
+> Diganti 2026-11-10 oleh seksi "Kolom opsi sama dengan kolom soal". Ukuran huruf opsi masih
+> sama dengan teks soal; yang berubah hanya kolomnya dan patokan untuk opsi panjang, yang sejak
+> 2026-12-01 bukan jumlah kata melainkan jumlah baris.
+
 Ditambahkan 2026-10-11; disamakan dengan teks soal pada 2026-10-12 atas permintaan pemilik produk;
 batas kata dihapus pada 2026-10-12 atas permintaan pemilik produk. Guru memakai TV kelas sebagai layar
 penampil, dan baris belakang harus bisa membaca pilihan ganda dari jarak 6 sampai 8 meter. Karena itu
@@ -366,6 +385,40 @@ Keputusan yang menyertainya:
 8. **Kunci jawaban cetak tidak tersentuh.** Lembar cetak memakai kelas `print-sheet*` dan tabel,
    bukan baris `.answer-card`, jadi blok ukuran baru ini tidak punya sasaran di atas kertas.
 
+## Kolom opsi sama dengan kolom soal
+
+Ditambahkan 2026-11-10 atas permintaan pemilik produk. Dua hal: baris pilihan ganda memakai kolom
+yang sama dengan teks soal, dan opsi yang teksnya pindah baris turun satu tingkat huruf.
+
+| Keputusan | Nilai | Alasan |
+|---|---|---|
+| Satu kolom baca | `--lebar-kolom: min(64ch, 100%)` di `:root`, dibaca `.question-text`, `.answer-grid`, dan `.preview-question-text` | Sebelumnya teks soal berhenti di 64ch dan baris opsi di 72ch. Karena `ch` di baris opsi dihitung dari font 16 px milik grid, 72ch hanya 750 px sementara teks soal 1916 px; selisih itu terlihat begitu layar dilebarkan atau di-zoom out |
+| Font di `.answer-grid` | `font: var(--type-soal)` | `ch` dihitung dari font elemen itu sendiri, jadi kolom baru sama lebar hanya kalau ukuran hurufnya sama dengan teks soal. Baris dan gelembungnya tetap memasang font sendiri |
+| Patokan mengecil | `useTextLines` di `src/components/question-text.tsx`, kelas `answer-card__text--long` | Opsi yang **teksnya membuat baris baru** turun ke `0.85 × --ukuran-soal` (52 px menjadi 44,2 px di 1920x1080). Sebelum 2026-12-01 patokannya jumlah kata (`MAX_WORDS_OPSI_PENUH = 5`), dan aturan itu dihapus atas permintaan pemilik produk: opsi lima kata yang masih muat satu baris tetap seukuran teks soal, sedangkan opsi tiga kata yang membungkus ikut mengecil. Angka 5 tidak lagi ada di kode. Batasnya per baris, bukan per soal |
+| Cara mengukur | `Range.getClientRects()` pada teksnya, dengan kelas pengecil dilepas sebentar | Jumlah baris dibaca dari hasil di layar, bukan dari jumlah kata: huruf besar, spasi, dan lebar kolom ikut menentukan. Melepas kelasnya saat mengukur mencegah aturan hidup-mati (teks yang mengecil lalu muat satu baris) |
+| Batas berlakunya | hanya layar lebih lebar dari 600 px | Ponsel sudah punya ukuran opsi sendiri di media query 600 px; aturan ini tidak ikut menimpanya |
+| Yang tidak berubah | kartu jawaban tengah, ponsel, `question-figure`, `short-answer-card` | Kartu tengah tetap memakai `--type-jawaban-tengah` supaya jawaban yang dipilih tidak mengecil; gambar dan isian singkat tidak diminta ikut berubah |
+
+Terukur di Chromium 2026-11-10 pada kuis contoh `src/demo.ts`: di 1366x768 teks soal dan kolom
+opsi sama-sama 1222 px; di 1920x1080 kolom opsi selebar isi lembar (1776 px); di 390x844 keduanya
+330 px dan teks opsi tetap 16,4 px. Area soal tidak memakai tinggi tambahan, karena kolom yang lebih
+lebar justru mengurangi pembungkusan baris.
+
+## Pengumuman timer dan kontras teks sekunder
+
+Ditambahkan 2026-12-01. Dua hal yang diperiksa, bukan ditambah dari nol.
+
+| Keputusan | Nilai | Alasan |
+|---|---|---|
+| `aria-live` timer | `polite` hanya pada detik 30, 10, 5, 4, 3, 2, 1 | Timer sebelumnya ber-`aria-live` dan berubah setiap tick 250 ms; untuk pembaca layar itu suara terus-menerus yang menutupi guru. Angka di layar tetap berubah setiap detik untuk mata |
+| Teks pengumuman | satu elemen `.visually-hidden` ber-`role="status"` | Yang diumumkan hanya detik kritis; angka di layar tidak lagi jadi sumber pengumuman ganda |
+| Kontras `--md-sys-color-on-surface-variant` tema terang | `#5A6168` di atas `#FFFFFF` = 6,28:1; di atas `#F4F5F1` = 5,73:1 | Diukur 2026-12-01 dengan rumus WCAG. Di atas ambang 4,5:1 untuk teks biasa, termasuk di proyektor yang redup |
+| Kontras `--md-sys-color-on-surface-variant` tema gelap | `#A8B0B8` di atas `#1E242A` = 7,13:1; di atas `#14181C` = 8,13:1 | Naik, bukan turun: teks sekunder di tema gelap justru lebih terbaca daripada di tema terang |
+| Pena | `#B4231C` di atas lembar terang 6,57:1; `#FF7A66` di atas lembar gelap 6,14:1 | Satu aksen tetap lolos ambang teks biasa di kedua tema |
+
+Angka di atas adalah rasio pasangan token yang benar-benar dipakai, bukan perkiraan. Tema gelap tidak
+mengubah token ukuran huruf, jadi ukuran dan kontrasnya berdiri sendiri.
+
 ## Tipografi
 
 | Peran | Font | Alasan |
@@ -378,7 +431,10 @@ Skala: display-large `clamp(2rem, 4vw, 4.5rem)`, headline-large `clamp(1.25rem, 
 body-large `clamp(1rem, 1.2vw, 1.125rem)`, label-medium `0.75rem`. Semua ukuran yang tampil di
 proyektor memakai `clamp` dengan `vw` supaya membesar mengikuti lebar layar, bukan piksel tetap.
 Ukuran baris opsi tidak menambahkan batas `vh` di atas itu (seksi "Opsi pilihan ganda sama besar
-dengan teks soal"); hanya token kartu jawaban tengah yang memakai `5,4vh`, karena kartu itu satu baris
+dengan teks soal"), kecuali pada layar lebar yang pendek: di bawah 830 px tingginya `--ukuran-soal`
+memakai `min(3,4vw, 4,2vh)`, karena di sana lebar mengizinkan teks besar tetapi tingginya tidak, dan
+baris opsi terakhir mulai tertutup bar kontrol (terukur pada 1280x800 dan 1280x720: 73 px terpotong
+sebelum aturan ini ada). Token kartu jawaban tengah tetap memakai `5,4vh`, karena kartu itu satu baris
 di tengah layar.
 
 `Space Mono` boleh muncul hanya untuk angka, tidak untuk kalimat. Label uppercase dengan tracking
@@ -399,7 +455,8 @@ Mayoritas kartu memakai border 2-3px, bukan bayangan, jadi halaman tidak terasa 
 Gerak: durasi 50ms sampai 750ms, easing standar `cubic-bezier(0.2, 0, 0, 1)`. Setiap animasi masuk
 memakai fill `backwards` supaya elemen tidak berkedip di frame pertama. Kontrak `prefers-reduced-motion`
 di akhir `src/App.css` mematikan semua loop dan mempercepat transisi jadi instan tanpa kehilangan
-informasi: maskot dihilangkan total, pulsa timer dimatikan, dan delay dinolkan.
+informasi: maskot dihilangkan total, pulsa timer dimatikan, dan delay dinolkan. Kontrak yang sama
+juga berlaku saat guru memilih **Gerak tenang** di Pengaturan lanjutan.
 
 ### Pergantian soal: satu tempo 0,75 detik
 
@@ -434,8 +491,9 @@ Voice: guru ke guru. Tenang, konkret, tanpa istilah marketing, tanpa tanda seru.
 - Pesan error wajib menyebut apa yang salah dan soal nomor berapa, dalam bahasa Indonesia yang
   sederhana.
 
-Kondisi saat ini belum memenuhi aturan ini: UI mencampur Inggris dan Indonesia tanpa pola
-(F-15, F-16).
+Kondisi saat ini sudah memenuhi aturan ini (2026-10-13): satuan timer, judul tab, dan pesan galat
+parser yang masih Inggris sudah disamakan (F-40). Sisa pekerjaan bahasa bukan lagi campur dalam satu
+layar, melainkan lapisan i18n untuk bahasa lain (F-48).
 
 ## Motif identitas
 
@@ -467,6 +525,6 @@ Tiga hal yang harus tetap ada supaya desain ini terasa milik QuizBoard, bukan te
 
 - [TANYA] Bahasa: penuh Indonesia, atau dwibahasa dengan aturan (misal judul Indonesia, istilah teknis
   Inggris)? (F-16)
-- [TANYA] Nasib 21 GIF maskot di `public/`: dipertahankan, dikurangi, atau dihapus? (F-06, F-08)
+- [SELESAI 2026-10-13] Nasib GIF maskot: 20 berkas yang tidak dirujuk kode dihapus, `public/mascot.gif` dipertahankan (F-06, F-08, F-50).
 - [TANYA] Token `warning` yang menduplikasi `secondary`: digabung atau dibuat berbeda? (F-18)
 - [TANYA] Bentuk: keluarga pil untuk tombol dan radius untuk kartu resmi dipertahankan? (F-21)

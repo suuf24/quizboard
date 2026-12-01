@@ -80,6 +80,11 @@
   --ukuran-soal: clamp(1.75rem, 3.4vw, 3.25rem);
   --type-soal: 700 var(--ukuran-soal)/1.25 'Plus Jakarta Sans', sans-serif;
   --type-pilihan: 500 var(--ukuran-soal)/1.35 'Plus Jakarta Sans', sans-serif;
+  /* Satu kolom baca untuk semua isi lembar soal: teks soal dan baris pilihan ganda memakai batas
+     yang sama, jadi tepi kanannya tidak berselisih saat layar dilebarkan atau diperkecil. Dulu
+     teks soal berhenti di 64ch dan baris opsi di 72ch, dan selisih 8ch itu terlihat jelas di
+     layar lebar. */
+  --lebar-kolom: min(64ch, 100%);
   /* Kartu jawaban yang naik ke tengah memakai tokennya sendiri: tanpa itu, jawaban yang dipilih
      justru mengecil tepat saat kelas paling perlu membacanya. Lantainya adalah ukuran teks soal,
      jadi jawaban yang dipilih tidak pernah lebih kecil dari baris yang ditinggalkannya; di atas
@@ -457,6 +462,17 @@
 
 .link-panel__status--error {
   color: var(--md-sys-color-error);
+}
+
+/* Jalan keluar saat pembaca tautan gagal: tombol yang membuka tautannya sendiri, plus satu
+   kalimat yang menyebut langkah berikutnya. Hanya muncul saat gagal. */
+.link-panel__fallback {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font: var(--md-sys-typescale-label-medium);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 /* Drop Zone: lembar kosong di atas meja. Kertas tidak bersudut bulat dan tidak bergaris
@@ -955,6 +971,12 @@
   border-color: var(--ink);
 }
 
+/* Satuan di sebelah kotak durasi: teks biasa, bukan angka, jadi ia memakai font antarmuka. */
+.timer-input-unit {
+  font: var(--md-sys-typescale-body-large);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
 .timer-presets {
   display: flex;
   gap: 8px;
@@ -1071,6 +1093,19 @@
   gap: 16px;
 }
 
+/* Panel tetap memakai atribut `hidden` dari React; aturan ini yang menang atas `display: flex`
+   di atas, karena `hidden` saja (gaya bawaan peramban) tidak cukup melawan selektor kelas. */
+.advanced-content[hidden] {
+  display: none;
+}
+
+/* Pemisah di dalam panel Pengaturan lanjutan: garis, bukan panel berwarna. */
+.toggle-divider {
+  border: none;
+  border-top: 1px solid var(--rule);
+  margin: 4px 0;
+}
+
 /* ===== Toggle Switch: kotak yang dicentang pena ===== */
 .toggle-row {
   display: flex;
@@ -1149,10 +1184,14 @@
   gap: 12px;
 }
 
+/* Barisnya adalah <label>, jadi mengklik teksnya ikut menyalakan kotaknya. Tingginya 44px supaya
+   jari di ponsel tidak perlu membidik kotak 20x20 px. */
 .sound-checkbox-row {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
 }
 
 .sound-checkbox {
@@ -1241,6 +1280,28 @@
   color: var(--ink);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+/* Kabar kegagalan peramban: layar penuh ditolak, bunyi tidak aktif. Teks biasa di kiri, bukan
+   pita peringatan berwarna, karena presentasi tetap bisa berjalan. */
+.pres-notice {
+  flex-shrink: 0;
+  padding: 0 clamp(16px, 3vw, 40px);
+  font: var(--md-sys-typescale-label-medium);
+  color: var(--pen);
+}
+
+/* Hanya untuk pembaca layar: tetap di dokumen, tidak memakan ruang dan tidak terlihat mata. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* Rel timer: garis ukur selebar lembar dengan angka sisa waktu di ujungnya. Guru membaca
@@ -1362,10 +1423,13 @@
   font: var(--type-soal);
   color: var(--md-sys-color-on-surface);
   text-align: left;
-  max-width: min(64ch, 100%);
+  max-width: var(--lebar-kolom);
   word-wrap: break-word;
   overflow-wrap: break-word;
   letter-spacing: -0.01em;
+  /* Soal boleh ditulis beberapa baris di template; pemisah barisnya dipertahankan, sedangkan
+     spasi berlebih di dalam satu baris tetap diringkas seperti teks HTML biasa. */
+  white-space: pre-line;
 }
 
 /* ===== Panggung gambar soal =====
@@ -1461,40 +1525,87 @@
   word-break: break-all;
 }
 
-/* Meta soal: label biasa, bukan chip pil berwarna. Latar berwarna untuk sebuah label
-   adalah permukaan yang tidak membawa informasi. */
-.question-meta {
-  display: flex;
-  align-items: baseline;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: 16px;
+/* Soal bergambar di layar lebar: gambar di kolom kiri, soal beserta pilihan ganda di kolom kanan.
+   Susunan ini berlaku untuk semua soal bergambar, bukan hanya yang teksnya membungkus. Kalau gambar
+   ditumpuk di atas teks, setiap baris teks menambah sekitar 65 px pada 1080p sampai baris opsi
+   terakhir tertutup bar kontrol; di samping, gambar dan teks memakai ruang yang sudah disediakan
+   lebar layar, dan mata membaca "ini gambarnya, ini yang ditanyakan" dalam satu arah.
+
+   Panggungnya persegi (`aspect-ratio: 1 / 1`) dan lebarnya dibatasi 56vh, jadi gambar tidak pernah
+   lebih tinggi daripada ruang yang tersedia. Yang persegi adalah tempat gambar berdiri; berkas
+   gambarnya sendiri tetap dijaga `object-fit: contain`, tidak pernah dipotong atau digepengkan.
+
+   Batas 1101 px dipakai supaya ponsel lanskap dan tablet tetap memakai susunan bertumpuk yang
+   sudah diukur di media query di bawahnya. */
+@media (min-width: 1101px) {
+  .question-area--figure {
+    display: grid;
+    grid-template-columns: minmax(0, min(56vh, 45%)) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(24px, 2.6vw, 52px);
+    align-content: start;
+  }
+
+  .question-area--figure > .question-text {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+  }
+
+  .question-area--figure > .question-figure {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    align-self: start;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    aspect-ratio: 1 / 1;
+  }
+
+  /* Di panggung persegi, gambar dipusatkan, bukan ditempel ke tepi kiri seperti saat bertumpuk. */
+  .question-area--figure > .question-figure .question-figure__frame img {
+    object-position: center;
+  }
+
+  /* Dua atau tiga gambar tetap berbagi tinggi kolom: memaksakan kotak persegi untuk masing-masing
+     hanya membuat diagram berdampingan jadi sebesar prangko. */
+  .question-area--figure > .question-figure--multi {
+    aspect-ratio: auto;
+    align-self: stretch;
+  }
+
+  .question-area--figure > .answer-grid,
+  .question-area--figure > .short-answer-card {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+  }
 }
 
-.question-type-chip,
-.question-type-chip--multiple-choice,
-.question-type-chip--short-answer,
-.question-type-chip--timer {
-  display: inline;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: var(--md-sys-color-on-surface-variant);
-  font: var(--md-sys-typescale-label-medium);
-  letter-spacing: 0;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+/* Layar lebar tetapi pendek: 1280x720 di proyektor lama, 1366x768 di laptop, dan jendela
+   1280x800. Di sini lebar mengizinkan teks besar, tetapi tinggi tidak: soal dua baris dengan satu
+   opsi yang membungkus membuat baris opsi terakhir tertutup bar kontrol dan terpotong
+   `overflow: hidden`. Ukuran teks jadi ikut tinggi layar, dengan batas atas yang sama. */
+@media (min-width: 1101px) and (max-height: 830px) {
+  :root {
+    --ukuran-soal: clamp(1.5rem, min(3.4vw, 4.2vh), 3rem);
+  }
 }
 
 /* Answer Grid: satu kolom baris terpisah garis, bukan empat kartu identik. Empat pilihan
-   dibaca berurutan dari A ke D, jadi mata cukup punya satu tepi kiri untuk diikuti. */
+   dibaca berurutan dari A ke D, jadi mata cukup punya satu tepi kiri untuk diikuti.
+
+   `font` di sini bukan untuk teks (baris dan gelembungnya memasang font sendiri), melainkan
+   untuk satuan `ch` di `--lebar-kolom`: `ch` dihitung dari font elemen itu sendiri, jadi tanpa
+   ukuran huruf yang sama dengan teks soal, 64ch di baris opsi hanya sekitar 750 px sementara
+   teks soal selebar 1916 px. Itu selisih yang terlihat begitu layar dilebarkan. */
 .answer-grid {
   display: grid;
   grid-template-columns: 1fr;
   gap: 0;
   width: 100%;
-  max-width: min(72ch, 100%);
+  font: var(--type-soal);
+  max-width: var(--lebar-kolom);
   border-top: 1px solid var(--rule);
 }
 
@@ -1549,6 +1660,18 @@
   font: var(--type-pilihan);
   font-weight: 700;
   color: var(--md-sys-color-on-surface);
+}
+
+/* Opsi yang teksnya pindah baris turun satu tingkat, supaya tidak memakan dua baris di kolom yang
+   sekarang selebar teks soal. Keputusan itu diambil di App.tsx (`useTextLines`), karena CSS
+   tidak bisa menghitung baris. Kartu yang naik ke tengah tidak ikut mengecil: aturannya ada di
+   `.answer-card--center .answer-card__text` yang lebih spesifik, dan jawaban yang dipilih harus
+   tetap jadi teks terbesar di layar. Ponsel punya ukuran sendiri di media query 600px, jadi
+   aturan ini dibatasi ke layar di atasnya. */
+@media (min-width: 601px) {
+  .answer-card__text--long {
+    font-size: calc(var(--ukuran-soal) * 0.85);
+  }
 }
 
 /* Baris yang ditandai: gelembung terisi pena, latar wash, dan centang digambar di ujung baris.
@@ -1989,6 +2112,29 @@
   border-color: var(--pen);
 }
 
+/* "Soal sebelumnya" di soal pertama tidak punya tujuan: tombolnya diredupkan, bukan disembunyikan,
+   supaya lebar bar kontrol tidak melompat saat soal berganti. */
+.control-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.control-btn:disabled:hover {
+  border-color: var(--rule);
+  background: transparent;
+}
+
+/* Panah kiri sebagai teks, bukan ikon baru: bentuknya sama dengan tanda "‹" di panel pratinjau. */
+.control-btn__chevron {
+  font-size: 24px;
+  line-height: 1;
+  margin-top: -4px;
+}
+
+.control-btn__question {
+  font: 700 1rem/1 'Space Mono', monospace;
+}
+
 .control-label {
   font: var(--md-sys-typescale-label-medium);
   color: var(--md-sys-color-on-surface-variant);
@@ -2088,6 +2234,31 @@
 
 .answer-key-item:last-child {
   border-bottom: none;
+}
+
+/* Baris daftar kunci jawaban bisa diklik untuk melompat ke soalnya. Penandanya garis tepi kiri
+   saat disorot, bukan warna latar: daftar ini dibaca sebagai indeks, bukan sebagai tombol. */
+.answer-key-item--jump {
+  cursor: pointer;
+  padding-left: 8px;
+  margin-left: -8px;
+  border-left: 2px solid transparent;
+}
+
+.answer-key-item--jump:hover,
+.answer-key-item--jump:focus-visible {
+  border-left-color: var(--pen);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.answer-key-item__text {
+  flex: 1;
+  font: var(--md-sys-typescale-body-medium);
+  color: var(--md-sys-color-on-surface);
+  line-height: 1.45;
+  /* Soal multi-baris tetap terbaca berbaris di daftar ini, sama seperti di layar presentasi. */
+  white-space: pre-line;
+  word-break: break-word;
 }
 
 .answer-key-item__num {
@@ -2306,6 +2477,39 @@
   gap: 8px;
 }
 
+/* Daftar pintasan: kolom kunci dan kolom arti, tanpa kotak. */
+.shortcut-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0 0 20px;
+}
+
+.shortcut-list__row {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.shortcut-list__row:last-child {
+  border-bottom: none;
+}
+
+.shortcut-list dt {
+  flex-shrink: 0;
+  min-width: 88px;
+  font: 700 0.875rem/1.4 'Space Mono', monospace;
+  color: var(--ink);
+}
+
+.shortcut-list dd {
+  margin: 0;
+  font: var(--md-sys-typescale-body-medium);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
 /* ===== Responsive ===== */
 @media (max-width: 600px) {
   .app-header {
@@ -2412,6 +2616,92 @@
   }
 }
 
+/* ===== Ponsel lanskap =====
+   Di sini yang sempit adalah tinggi, bukan lebar: 390 px harus dibagi dengan bar judul (28 px),
+   rel timer (40 px), dan bar kontrol (68 px), sehingga area soal hanya menyisakan sekitar 235 px.
+   Media query 600 px tidak menolong karena lebarnya 844 px, jadi yang dipakai adalah skala
+   desktop 3,4vw (28,7 px): empat baris opsi setinggi 244 px, dan dua baris terakhir tertutup bar
+   kontrol. Ukuran di bawah karena itu diturunkan dari tinggi layar (vh), bukan dari lebar.
+   Batasnya max-height 520 px + max-width 1100 px supaya hanya menjangkau ponsel dan tablet kecil
+   yang dimiringkan, bukan jendela desktop yang kebetulan pendek. */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 1100px) {
+  :root {
+    /* 390 px tinggi -> 19,9 px teks soal; 360 -> 18,4; 520 -> 26,5. */
+    --ukuran-soal: clamp(1.05rem, 5.1vh, 1.6rem);
+  }
+
+  .question-area {
+    padding: 10px 20px calc(var(--kontrol-tinggi) + 2px) 44px;
+    gap: 8px;
+  }
+
+  .question-area::before {
+    top: 10px;
+    left: 14px;
+    font-size: 0.875rem;
+  }
+
+  /* Baris opsi dirapatkan dari 8-16 px ke 5 px: tinggi baris sekarang ditentukan teks dan
+     gelembung jawaban, bukan bantalannya. */
+  .answer-card {
+    padding: 5px 0;
+    gap: 10px;
+  }
+
+  .answer-card__letter {
+    width: 26px;
+    height: 26px;
+    border-width: 1.5px;
+    font-size: 0.8125rem;
+  }
+
+  /* Lantai 96 px pada panggung gambar memakan hampir separuh area soal di layar setinggi ini,
+     jadi lantainya diturunkan; `contain` tetap menjaga rasio gambarnya. */
+  .question-figure {
+    min-height: 56px;
+    gap: 10px;
+  }
+
+  .question-figure__fallback {
+    min-height: 56px;
+    padding: 6px 10px;
+  }
+
+  /* Soal bergambar tidak muat ditumpuk di layar pendek: soal + panggung gambar + empat baris
+     opsi butuh sekitar 280 px dari 235 px yang tersedia, dan baris terakhir tertutup bar kontrol.
+     Di lanskap lebarnya justru berlebih (844 px), jadi gambar pindah ke kolom kanan dan teks beserta
+     opsi memakai kolom kiri. Urutan baca tetap: nomor, soal, opsi. */
+  .question-area--figure {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 18px;
+  }
+
+  .question-area--figure > .question-text {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+  }
+
+  /* Gambar merentang setinggi kedua baris kiri, jadi tingginya mengikuti ruang yang benar-benar
+     dipakai teks dan opsi, bukan angka vh yang menebak. */
+  .question-area--figure > .question-figure {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: stretch;
+    max-width: none;
+    min-height: 0;
+  }
+
+  .question-area--figure > .answer-grid,
+  .question-area--figure > .short-answer-card {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+  }
+}
+
 /* ===== Scrollbar ===== */
 ::-webkit-scrollbar {
   width: 6px;
@@ -2480,10 +2770,6 @@
   backface-visibility: hidden;
 }
 
-.question-enter-up {
-  animation: questionAreaIn var(--md-sys-motion-duration-long3) var(--md-sys-motion-easing-decelerate) 60ms backwards;
-}
-
 .question-area-enter {
   animation: questionAreaIn var(--md-sys-motion-duration-long3) var(--md-sys-motion-easing-decelerate) 120ms backwards;
 }
@@ -2516,8 +2802,7 @@
 /* Leaving the screen: plays while the "Next Question" / "TIME'S UP" overlay is up.
    These rules sit after the entry ones on purpose, and reset animation-delay so the
    entry stagger never delays the exit. */
-.question-area--leaving .question-text,
-.question-area--leaving .question-meta {
+.question-area--leaving .question-text {
   animation: questionLeave var(--md-sys-motion-duration-long3) var(--md-sys-motion-easing-accelerate) forwards;
   animation-delay: 0ms;
 }
@@ -2570,6 +2855,19 @@
   font: var(--md-sys-typescale-label-medium);
   color: var(--overlay-ink);
   font-variant-numeric: tabular-nums;
+}
+
+/* Tombol tutup yang terlihat dan bisa dicapai Tab. Sebelumnya overlay ini hanya bisa ditutup
+   dengan klik di mana saja atau Esc, dan dua-duanya tidak bisa ditemukan dengan papan ketik. */
+.zoom-overlay__close {
+  flex-shrink: 0;
+  border-color: var(--overlay-ink);
+  color: var(--overlay-ink);
+  background: transparent;
+}
+
+.zoom-overlay__close:hover {
+  background: color-mix(in srgb, var(--overlay-ink) 12%, transparent);
 }
 
 /* ===== Setup Preview Panel ===== */
@@ -2690,9 +2988,11 @@
   font: var(--type-soal);
   color: var(--md-sys-color-on-surface);
   text-align: left;
-  max-width: min(64ch, 100%);
+  max-width: var(--lebar-kolom);
   word-wrap: break-word;
   overflow-wrap: break-word;
+  /* Pratinjau harus memperlihatkan susunan baris yang sama dengan layar presentasi. */
+  white-space: pre-line;
 }
 
 /* Lembar pratinjau tingginya mengikuti isi, jadi persentase tidak punya acuan untuk diukur:
@@ -2816,6 +3116,22 @@
   }
 }
 
+/* Sakelar "Gerak tenang" di Pengaturan lanjutan memasang data-motion="calm" di root. Kontraknya
+   sengaja sama dengan setelan sistem di atas, jadi aturannya diulang untuk selektor atribut: CSS
+   tidak bisa menggabungkan satu media query dan satu selektor atribut dalam blok yang sama. */
+:root[data-motion='calm'] .timer-display--critical {
+  animation: none;
+}
+
+:root[data-motion='calm'] *,
+:root[data-motion='calm'] *::before,
+:root[data-motion='calm'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: -0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
 /* ===== Printable Answer Key =====
    The sheet is rendered into document.body through a portal. Printing hides the whole app
    (#root) and shows only the sheet, so no visibility or absolute-position trick is needed. */
@@ -2894,6 +3210,9 @@
     padding: 3px 6px;
     text-align: left;
     vertical-align: top;
+    /* Soal multi-baris tetap tercetak berbaris. Tanpa ini, kertas menggabungkan seluruh baris
+       soal jadi satu paragraf dan kunci jawaban tidak lagi mencerminkan yang dilihat kelas. */
+    white-space: pre-line;
   }
 
   /* Tanpa isian abu di kepala tabel: garis bawah yang lebih tebal sudah cukup memisahkan

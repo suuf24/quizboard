@@ -29,16 +29,35 @@ import { MAX_IMAGES_PER_QUESTION, classifySource } from './images.js';
  * D. Diafragma
  * Answer: B
  *
+ * 5. Perhatikan pernyataan berikut.
+ * Air mendidih pada suhu 100 derajat Celsius.
+ * A. 50
+ * B. 80
+ * C. 100
+ * D. 120
+ * Answer: C
+ *
  * Rules:
- * - A question is multiple-choice if its numbered line is followed by option
- *   lines matching ^[A-Da-d][.)], then a required "Answer: <letter A-D>".
- * - A question is short-answer if its numbered line is directly followed by
- *   "Answer: <text>" with NO option lines. Multiple accepted answers are
- *   separated by "|". Answers are trimmed; comparison is case-insensitive.
+ * - A question may run over more than one line. Every line between the numbered line and the
+ *   first option line / "Answer:" line / next numbered line belongs to the same question, and the
+ *   line breaks are kept: the question text is stored with "\n" between lines. A continuation
+ *   line must not start with "Answer:" or "Image:" (those are read as their own thing), and a line
+ *   that starts with a letter A-D followed by "." or ")" is read as an option, so a continuation
+ *   should not begin that way.
+ * - A question is multiple-choice when it has four option lines. The marker may be "A.", "A)" or
+ *   "(A)"; the letter case does not matter, and the options are read in letter order, not in the
+ *   order they happen to be written. The answer must then be "Answer: <letter A-D>".
+ * - Option text may also wrap: a line under an option that is not a new marker, "Answer:", or
+ *   "Image:" continues that option, joined with a space. Wrapping never shortens an option to its
+ *   first line.
+ * - A question is short-answer when it has no option lines and "Answer: <text>". Multiple accepted
+ *   answers are separated by "|". Answers are trimmed; comparison is case-insensitive.
+ * - A question carrying option lines but an answer that is not a letter A-D is reported as an
+ *   error, not quietly read as short-answer. The same goes for a missing fourth option.
  * - A question may carry images: one or more "Image: <source>" lines ("Gambar:" also works)
- *   anywhere between its numbered line and its "Answer:" line. <source> is an http(s) URL, or
- *   the file name of a local image that the teacher picks together with the .txt file. Text
- *   after the first "|" becomes the description (alt text). At most 3 images per question.
+ *   anywhere in its block. <source> is an http(s) URL, or the file name of a local image that the
+ *   teacher picks together with the .txt file. Text after the first "|" becomes the description
+ *   (alt text). At most 3 images per question.
  * - A local file that is not picked yet is not an error: the quiz still opens, and the setup
  *   screen lists which images are still missing and attaches them one by one.
  * - Comment lines start with "#" and are ignored entirely.
@@ -50,12 +69,28 @@ export function normalizeAnswer(s: string): string {
   return s.trim().toLowerCase();
 }
 
-const QUESTION_RE = /^(\d+)[\.\)]\s*(.+)/;
-const OPTION_RE = /^([A-Da-d])[\.\)]\s*(.+)/;
-const ANSWER_LETTER_RE = /^answer\s*:\s*([A-Da-d])\s*$/i;
-const ANSWER_TEXT_RE = /^answer\s*:\s*(.*)$/i;
+const QUESTION_RE = /^(\d+)[.)]\s*(.*)$/;
+/** "A. teks", "A) teks", "(A) teks". Huruf besar-kecil sama saja. */
+const OPTION_RE = /^\(?([A-Da-d])[.)]\s*(.+)$/;
+const ANSWER_RE = /^answer\s*:\s*(.*)$/i;
+const ANSWER_LETTER_RE = /^([A-Da-d])$/;
 const IMAGE_RE = /^(?:image|gambar)\s*:\s*(.+)$/i;
 const COMMENT_RE = /^#/;
+const TITLE_RE = /^title\s*:\s*/i;
+
+const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
+
+/** Satu soal yang sudah dipisahkan dari soal lain, sebelum dibaca isinya. */
+interface QuestionBlock {
+  number: string;
+  /** Teks yang menempel di baris nomor, sesudah "1. ". */
+  head: string;
+  /** Semua baris sesudahnya sampai baris nomor berikutnya. */
+  body: string[];
+}
+
+/** `Omit` biasa menciutkan union menjadi irisan properti; yang ini menjaga bentuk tiap jenis soal. */
+type ParsedQuestion = Question extends infer T ? (T extends Question ? Omit<T, 'id'> : never) : never;
 
 /**
  * "Image: alveolus.png | Diagram alveolus" jadi sumber + deskripsi. Mengembalikan pesan galat
@@ -85,6 +120,119 @@ function readImageLine(line: string, questionNumber: string): QuestionImage | st
   };
 }
 
+function incompleteOptionsMessage(questionNumber: string): string {
+  return `Soal ${questionNumber} (pilihan ganda) belum lengkap. Perlu 4 opsi (A sampai D) dan satu baris Answer: berisi huruf.`;
+}
+
+/**
+ * Membaca satu blok soal: mengumpulkan gambar, memisahkan teks soal dari baris opsi, lalu
+ * memutuskan pilihan ganda atau isian singkat. Baris lanjutan yang bukan penanda apa pun selalu
+ * masuk ke bagian yang sedang dibaca, jadi tidak ada baris yang hilang diam-diam.
+ */
+function parseQuestionBlock(block: QuestionBlock): ParsedQuestion | string {
+  const images: QuestionImage[] = [];
+  let imageError: string | null = null;
+  const lines: string[] = [];
+
+  for (const line of block.body) {
+    if (!IMAGE_RE.test(line)) {
+      lines.push(line);
+      continue;
+    }
+    if (imageError) continue;
+    if (images.length >= MAX_IMAGES_PER_QUESTION) {
+      imageError = `Soal ${block.number} memuat lebih dari ${MAX_IMAGES_PER_QUESTION} gambar. Satu soal cukup ${MAX_IMAGES_PER_QUESTION} gambar supaya tetap terbaca di proyektor.`;
+      continue;
+    }
+    const parsed = readImageLine(line, block.number);
+    if (typeof parsed === 'string') imageError = parsed;
+    else images.push(parsed);
+  }
+
+  if (imageError) return imageError;
+
+  const answerIndex = lines.findIndex((line) => ANSWER_RE.test(line));
+  const firstOptionIndex = lines.findIndex((line) => OPTION_RE.test(line));
+  const optionStart =
+    firstOptionIndex >= 0 && (answerIndex < 0 || firstOptionIndex < answerIndex)
+      ? firstOptionIndex
+      : -1;
+
+  const stemEnd = optionStart >= 0 ? optionStart : answerIndex >= 0 ? answerIndex : lines.length;
+  const text = [block.head, ...lines.slice(0, stemEnd)]
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .join('\n');
+
+  if (text === '') {
+    return `Soal ${block.number} belum punya teks soal. Tulis pertanyaannya sesudah "${block.number}." atau di baris berikutnya.`;
+  }
+
+  /** Baris opsi sampai baris Answer:, dengan teks opsi yang membungkus disambung lagi. */
+  const optionLines = optionStart >= 0 ? lines.slice(optionStart, answerIndex >= 0 ? answerIndex : lines.length) : [];
+  const optionText = new Map<string, string>();
+  for (const line of optionLines) {
+    const match = line.match(OPTION_RE);
+    if (match) {
+      const letter = match[1].toUpperCase();
+      const existing = optionText.get(letter);
+      optionText.set(letter, existing ? `${existing} ${match[2].trim()}` : match[2].trim());
+      continue;
+    }
+    // Baris tanpa penanda di bawah sebuah opsi adalah sambungan opsi itu, bukan opsi baru.
+    const previousLetter = [...optionText.keys()].pop();
+    if (previousLetter) {
+      optionText.set(previousLetter, `${optionText.get(previousLetter)} ${line}`.trim());
+    }
+  }
+
+  const rawAnswer = answerIndex >= 0 ? (lines[answerIndex].match(ANSWER_RE)?.[1] ?? '').trim() : '';
+  const answerLetter = rawAnswer.match(ANSWER_LETTER_RE)?.[1].toUpperCase() ?? null;
+
+  if (optionText.size > 0) {
+    if (optionText.size !== 4 || !optionLetterComplete(optionText)) {
+      return incompleteOptionsMessage(block.number);
+    }
+    if (!answerLetter) {
+      return `Soal ${block.number} (pilihan ganda) punya baris opsi, tetapi Answer: belum berisi satu huruf A sampai D.`;
+    }
+
+    const options = OPTION_LETTERS.map((letter) => optionText.get(letter) ?? '');
+    if (options.some((option) => option === '')) {
+      return incompleteOptionsMessage(block.number);
+    }
+
+    return {
+      type: 'multiple-choice',
+      text,
+      options: options as [string, string, string, string],
+      correctAnswer: OPTION_LETTERS.indexOf(answerLetter as (typeof OPTION_LETTERS)[number]),
+      images: images.length > 0 ? images : undefined,
+    };
+  }
+
+  const acceptedAnswers = rawAnswer
+    .split('|')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+
+  if (acceptedAnswers.length === 0) {
+    return `Soal ${block.number} (isian singkat) belum punya jawaban. Tulis setelah 'Answer:'.`;
+  }
+
+  return {
+    type: 'short-answer',
+    text,
+    acceptedAnswers,
+    images: images.length > 0 ? images : undefined,
+  };
+}
+
+/** Keempat huruf A-D ada, masing-masing dengan teks. */
+function optionLetterComplete(optionText: Map<string, string>): boolean {
+  return OPTION_LETTERS.every((letter) => (optionText.get(letter) ?? '') !== '');
+}
+
 export function parseQuizTemplate(content: string): ParseResult {
   try {
     const lines = content
@@ -93,167 +241,41 @@ export function parseQuizTemplate(content: string): ParseResult {
       .filter(l => l.length > 0 && !COMMENT_RE.test(l));
 
     let title = 'Quiz';
-    const titleMatch = lines.find(l => /^title\s*:/i.test(l));
-    if (titleMatch) {
-      title = titleMatch.replace(/^title\s*:\s*/i, '').trim();
+    const titleLine = lines.find(l => TITLE_RE.test(l));
+    if (titleLine) {
+      title = titleLine.replace(TITLE_RE, '').trim();
     }
 
-    const questions: Question[] = [];
-    let i = 0;
-
-    // Find first question
-    while (i < lines.length) {
-      const qMatch = lines[i].match(QUESTION_RE);
-      if (qMatch) break;
-      // Skip non-question lines (but capture title if found)
-      if (!titleMatch && i === 0) {
-        title = lines[i];
-      }
-      i++;
-    }
-
-    while (i < lines.length) {
-      const qMatch = lines[i].match(QUESTION_RE);
-      if (!qMatch) {
-        i++;
+    // Satu soal = satu baris nomor + semua baris sesudahnya sampai baris nomor berikutnya.
+    // Memisahkan blok dulu, baru membaca isinya, membuat urutan penanda di dalam soal tidak lagi
+    // menentukan soal itu terbaca sebagai pilihan ganda atau isian singkat.
+    const blocks: QuestionBlock[] = [];
+    let current: QuestionBlock | null = null;
+    for (const line of lines) {
+      const questionMatch = line.match(QUESTION_RE);
+      if (questionMatch) {
+        current = { number: questionMatch[1], head: questionMatch[2].trim(), body: [] };
+        blocks.push(current);
         continue;
       }
-
-      const questionNumber = qMatch[1];
-      const questionText = qMatch[2].trim();
-      const options: string[] = [];
-      const images: QuestionImage[] = [];
-      let imageError: string | null = null;
-      let correctIndex = -1;
-      i++;
-
-      /**
-       * Baris Image: boleh muncul di mana saja antara baris soal dan Answer:, jadi setiap loop yang
-       * sedang membaca baris berikutnya memanggil ini dulu sebelum memutuskan baris itu apa.
-       * Tanpa itu, baris gambar di bawah baris soal akan membuat soal terdeteksi sebagai isian
-       * singkat, dan baris gambar di antara opsi akan hilang diam-diam.
-       */
-      const collectImage = (line: string): boolean => {
-        if (!IMAGE_RE.test(line)) return false;
-        if (imageError) return true;
-        if (images.length >= MAX_IMAGES_PER_QUESTION) {
-          imageError = `Soal ${questionNumber} memuat lebih dari ${MAX_IMAGES_PER_QUESTION} gambar. Satu soal cukup ${MAX_IMAGES_PER_QUESTION} gambar supaya tetap terbaca di proyektor.`;
-          return true;
-        }
-        const parsed = readImageLine(line, questionNumber);
-        if (typeof parsed === 'string') imageError = parsed;
-        else images.push(parsed);
-        return true;
-      };
-
-      while (i < lines.length && collectImage(lines[i])) i++;
-
-      // Peek: option lines → multiple-choice; otherwise short-answer
-      const hasOptions = i < lines.length && OPTION_RE.test(lines[i]);
-
-      if (hasOptions) {
-        // ===== Multiple-choice =====
-        while (i < lines.length && options.length < 4) {
-          const optMatch = lines[i].match(OPTION_RE);
-          if (optMatch) {
-            options.push(optMatch[2].trim());
-            i++;
-          } else if (collectImage(lines[i])) {
-            i++;
-          } else {
-            break;
-          }
-        }
-
-        // Read the answer letter
-        while (i < lines.length) {
-          const ansMatch = lines[i].match(ANSWER_LETTER_RE);
-          if (ansMatch) {
-            correctIndex = ansMatch[1].toUpperCase().charCodeAt(0) - 65;
-            i++;
-            break;
-          }
-          if (collectImage(lines[i])) {
-            i++;
-            continue;
-          }
-          // Check if we hit next question
-          if (QUESTION_RE.test(lines[i])) break;
-          i++;
-        }
-
-        if (imageError) {
-          return { success: false, error: imageError, errorQuestion: parseInt(questionNumber) };
-        }
-
-        if (options.length === 4 && correctIndex >= 0 && correctIndex <= 3) {
-          questions.push({
-            id: questions.length + 1,
-            type: 'multiple-choice',
-            text: questionText,
-            options: options as [string, string, string, string],
-            correctAnswer: correctIndex,
-            images: images.length > 0 ? images : undefined,
-          });
-        } else {
-          return {
-            success: false,
-            error: `Soal ${questionNumber} (pilihan ganda) belum lengkap. Perlu 4 opsi (A sampai D) dan satu baris Answer: berisi huruf.`,
-            errorQuestion: parseInt(questionNumber),
-          };
-        }
-      } else {
-        // ===== Short-answer =====
-        let rawAnswer: string | null = null;
-        while (i < lines.length) {
-          const ansMatch = lines[i].match(ANSWER_TEXT_RE);
-          if (ansMatch) {
-            rawAnswer = ansMatch[1];
-            i++;
-            break;
-          }
-          if (collectImage(lines[i])) {
-            i++;
-            continue;
-          }
-          // Check if we hit next question
-          if (QUESTION_RE.test(lines[i])) break;
-          i++;
-        }
-
-        if (imageError) {
-          return { success: false, error: imageError, errorQuestion: parseInt(questionNumber) };
-        }
-
-        const acceptedAnswers = (rawAnswer ?? '')
-          .split('|')
-          .map(s => s.trim())
-          .filter(s => s.length > 0);
-
-        if (acceptedAnswers.length === 0) {
-          return {
-            success: false,
-            error: `Soal ${questionNumber} (isian singkat) belum punya jawaban. Tulis setelah 'Answer:'.`,
-            errorQuestion: parseInt(questionNumber),
-          };
-        }
-
-        questions.push({
-          id: questions.length + 1,
-          type: 'short-answer',
-          text: questionText,
-          acceptedAnswers,
-          images: images.length > 0 ? images : undefined,
-        });
-      }
+      if (current) current.body.push(line);
     }
 
-    if (questions.length === 0) {
+    if (blocks.length === 0) {
       return {
         success: false,
         error:
           "Belum ada soal yang terbaca. Pastikan ada minimal satu soal, ditulis dengan nomor di depan seperti '1. Pertanyaan?'.",
       };
+    }
+
+    const questions: Question[] = [];
+    for (const block of blocks) {
+      const parsed = parseQuestionBlock(block);
+      if (typeof parsed === 'string') {
+        return { success: false, error: parsed, errorQuestion: parseInt(block.number, 10) };
+      }
+      questions.push({ ...parsed, id: questions.length + 1 });
     }
 
     return {
@@ -267,7 +289,7 @@ export function parseQuizTemplate(content: string): ParseResult {
   } catch {
     return {
       success: false,
-      error: "We couldn't read this quiz. Please check the template format and try again.",
+      error: "Berkas ini belum bisa dibaca sebagai soal. Periksa formatnya sebentar, lalu impor ulang.",
     };
   }
 }

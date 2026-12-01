@@ -1,0 +1,543 @@
+AUDIT TOTAL UI/UX QUIZBOARD
+Tanggal: 2026-10-12
+Mode antislop: AFTER (audit dulu, perbaikan setelah pemilik produk memilih nomor)
+Nomor temuan melanjutkan urutan proyek: audit-001..004 berhenti di F-39, jadi audit ini mulai F-40.
+
+Cakupan yang diperiksa
+- Tiga layar: Impor, Siap ditampilkan, Presentasi.
+- Panel dan lapisan: pratinjau soal, kunci jawaban, panel gambar, zoom gambar, dialog keluar,
+  panel pengaturan lanjutan, tirai hitung mundur, tirai jeda, tirai waktu habis, layar selesai.
+- Dua tema (Terang dan Gelap), enam ukuran layar: 1920x1080, 1440x900, 1366x768, 960x540,
+  390x844, 320x640, plus perbesaran teks 200 persen di 320px.
+- Papan ketik, nama aksesibel, urutan fokus, target sentuh, kontras teks dan non-teks,
+  keadaan kosong, sedang memuat, dan galat.
+
+Cara mengukur (hanya angka yang benar-benar diukur yang ditulis di bawah)
+- Build dan lint: npm run build exit 0, npm run lint exit 0 (8 peringatan lama di src/parser.ts
+  dan src/App.tsx, tidak ada dari berkas yang disentuh). Perintah dijalankan dengan pipefail
+  supaya status keluar asli yang terbaca.
+- Kontras: contrast-check.py dari skill antislop-human, dijalankan pada pasangan token nyata.
+- Peramban: Chromium lewat dev server Vite lokal, kuis contoh src/demo.ts, diukur dengan
+  getComputedStyle dan getBoundingClientRect (ukuran huruf, tinggi baris, piksel terpotong,
+  ukuran target sentuh, warna efektif, fokus aktif).
+- Sapuan kontras menyeluruh (setiap elemen teks, bukan contoh): layar Siap dan layar Impor di
+  kedua tema, seluruh chrome presentasi di kedua tema, kunci jawaban, soal, dan baris opsi.
+  Elemen yang sedang beranimasi diukur setelah tunggu 1,2 detik; tanpa jeda itu warnanya masih
+  transisi dan angkanya salah.
+- Kode dibaca untuk hal yang tidak bisa diklik: seluruh isi SOAL_PROMPT, aturan CSS cetak,
+  penanganan Escape, dan struktur pohon komponen.
+
+Ringkasan prioritas
+- HIGH (Hard Gate): 11 temuan (F-40 sampai F-50)
+- MEDIUM: 12 temuan (F-51 sampai F-59, lalu F-64 sampai F-66 di bagian "Agar lebih fun")
+- LOW: 4 temuan (F-60 sampai F-63)
+- Jumlah seluruhnya: 27 temuan di 4 bagian (temuan, teks yang tidak penting, agar lebih fun,
+  agar bisa dipakai semua sekolah)
+- Tidak ada pelanggaran pada: em dash (0 kemunculan di src dan index.html), klaim statistik
+  palsu, testimoni palsu, harga, FAQ, dan tautan navigasi mati.
+
+Angka kunci yang diukur di layar presentasi (kuis contoh src/demo.ts)
+- 1920x1080: opsi 52 px bobot 700 = teks soal 52 px, gelembung 48 px, baris 101,1 px, potong 0.
+- 1366x768: opsi 46,4 px = teks soal 46,4 px, gelembung 46,4 px, baris 84,9 px, potong 0.
+- 1366x768, soal terpanjang (soal 20: teks 33 karakter, opsi sampai 9 kata): baris terpanjang
+  210,3 px, isi area soal meluber 38 px.
+- 960x540: opsi 32,6 px = teks soal 32,6 px, gelembung 34 px, baris 60,7 px, potong 0.
+- 390x844: opsi 16,4 px, teks soal 21,1 px, gelembung 34 px, potong 0, tanpa luberan mendatar.
+- Kartu jawaban terpilih: 56 px di 1920x1080, 46,4 px di 1366x768 (tidak pernah lebih kecil
+  dari barisnya), 24 px di ponsel.
+- Kontras teks presentasi (tema terang): judul 5,73:1, penghitung 16,29:1, timer 16,29:1,
+  chip 6,28:1, teks soal 17,84:1, label bar 5,73:1. Tema gelap: tidak ada yang di bawah ambang.
+- Kontras teks layar Impor dan Siap: tidak ada yang di bawah ambang, di kedua tema.
+- Beban repo: public/*.gif 1,6 MB (21 berkas), berkas terlacak 62, aset terbesar sonic.gif 636 KB.
+
+--------------------------------------------------------------------------
+TEMUAN
+
+F-40 (HIGH, R-02). Satu layar memakai dua bahasa, dan pesan galat terpenting masih Inggris.
+Bukti: aria-label "Pilihan Ganda duration in seconds" dan teks terlihat "seconds" di sebelah
+kotak durasi (src/App.tsx:559 dan :562), dan presetnya menulis "15s", sementara layar presentasi menulis "15 detik"
+(src/App.tsx:171 dan :2233). Judul tab "QuizBoard - Classroom Quiz Player" (index.html:4) di
+atas UI berbahasa Indonesia. Pesan galat parser untuk pengecualian tak terduga masih Inggris
+penuh: "We couldn't read this quiz. Please check the template format and try again."
+(src/parser.ts:270). Pola ini sudah tercatat sebagai F-15/F-16 di audit-001 dan masih terbuka.
+Alasan: satu layar dua bahasa membuat guru ragu ada bagian yang belum diterjemahkan, dan pesan
+Inggris itu muncul justru saat guru paling panik.
+Usulan: ganti satuan menjadi "detik" termasuk aria-label, jadikan judul tab berbahasa Indonesia,
+terjemahkan pesan catch-all parser, dan tambahkan larangan string Inggris baru di lintase review.
+
+F-41 (HIGH, R-32). Empat sakelar bunyi tidak punya nama aksesibel dan ukurannya 20x20 px.
+Bukti terukur: 4 elemen .sound-checkbox, labels = null, tidak dibungkus <label>, kotak 20x20 px.
+Teksnya ("Pergantian soal", "Peringatan waktu", "Waktu habis", "Kuis selesai") adalah <span>
+sebelahnya, jadi mengklik teks tidak menyalakan apa pun (src/App.tsx:2051-2085).
+Alasan: pembaca layar mengumumkan empat "kotak centang, tidak tercentang" tanpa nama, dan ibu
+jari di layar 20px adalah undian.
+Usulan: bungkus dengan <label> atau htmlFor, beri area tekan minimal 44px.
+
+F-42 (HIGH, R-32). Tombol "Pengaturan lanjutan" selalu melaporkan dirinya tertutup.
+Bukti terukur: aria-expanded "false" sebelum dan sesudah panel dibuka, sementara isi panel
+berubah dari display none ke flex. Panel digerakkan dengan document.querySelector plus gaya
+sebaris, bukan state React (src/App.tsx:1966-1984).
+Alasan: pengumuman keadaan yang salah membuat pengguna papan ketik dan pembaca layar tidak tahu
+isinya sudah terbuka.
+Usulan: state React, aria-expanded={open}, aria-controls menunjuk id panel.
+
+F-43 (HIGH, R-03). Sepuluh kontrol yang sering dipakai guru tingginya di bawah 44 px.
+Bukti terukur di 320x640 dan 390x844: 14 tombol preset timer 35 px (lebar 58 sampai 60 px),
+"Impor berkas lain" 36 px, "Periksa gambar" 38 px, "Kosongkan" 36 px, tiga tab cara impor 40 px.
+Tombol bar kontrol presentasi justru sudah tepat 44x44 px (src/App.css:1948-1950).
+Alasan: preset timer adalah kontrol yang ditekan sambil berdiri di depan kelas, sering dengan
+satu tangan memegang buku.
+Usulan: naikkan tinggi tombol kecil ke 44 px di media query ponsel, atau perluas area tekan
+dengan padding tanpa mengubah tampilannya.
+
+F-44 (HIGH, R-03 dan C-4). Baris opsi terakhir tertutup bar kontrol di layar pendek.
+Bukti terukur: 1366x768 pada soal terpanjang kuis contoh, isi .question-area meluber 38 px,
+sehingga baris terakhir duduk di belakang bar kontrol guru. .question-area memakai
+overflow hidden, jadi baris itu tidak bisa dijangkau atau digulir. Di 1920x1080, 960x540, dan
+ponsel: 0 px terpotong. Catatan: angka 76 px dan 117 px di anti-slop/audit-004-2026-10-11.md
+diukur pada geometri opsi yang lebih kecil dan tidak berlaku lagi untuk kode sekarang.
+Alasan: guru tidak bisa membacakan opsi yang tidak terlihat, dan tidak ada pesan apa pun bahwa
+ada isi yang hilang.
+Usulan: batas vh untuk baris opsi di layar pendek, atau area soal yang bisa digulir, atau
+peringatan di layar Siap untuk soal yang tidak muat di proyektor 768p.
+
+F-45 (HIGH, R-27 dan C-2). Mode "Penilaian harian" tidak bisa diulang dari layar selesai.
+Bukti: tombol "Ulangi dari awal" hanya dirender ketika config.mode === 'practice'
+(src/App.tsx:2510-2514, tombolnya di 2512). Terukur di layar selesai mode latihan: tombol "Ulangi dari awal" dan
+"Keluar"; mode harian: hanya "Keluar". Padahal teksnya menyuruh "Lanjutkan ke pemeriksaan lembar
+jawaban" tanpa satu pun kontrol untuk itu.
+Alasan: setelah kuis tertutup, guru harus keluar ke layar Siap lalu menekan Mulai kuis lagi,
+dua langkah tambahan di depan kelas.
+Usulan: sediakan "Ulangi dari awal" di kedua mode, dan ganti kalimat "Lanjutkan ke pemeriksaan
+lembar jawaban" dengan tombol yang benar-benar ada (misalnya "Cetak kunci jawaban").
+
+F-46 (HIGH, R-32 dan C-4). Daftar aturan format di layar galat memakai <li> tanpa <ul>.
+Bukti terukur: .import-error__list adalah <div>, tidak ada <ul> di dalamnya, isinya 4 <li>
+(src/App.tsx:1797-1810).
+Alasan: daftar kehilangan semantik daftar, jadi sebagian pembaca layar membacanya sebagai satu
+paragraf panjang berisi empat aturan.
+Usulan: ganti pembungkusnya menjadi <ul> (atau ubah item menjadi paragraf).
+
+F-47 (HIGH, R-32). Fokus tidak kembali ke tombol pembuka setelah panel ditutup dengan Esc.
+Bukti terukur: setelah Esc pada panel Kunci jawaban dan pada dialog Keluar, document.activeElement
+adalah BODY. Padahal referensi tombol pembuka sudah ada (answerKeyOpenerRef dan exitDialogOpenerRef di
+src/App.tsx:649 dan 647).
+Alasan: pengguna papan ketik kehilangan posisinya dan harus menekan Tab dari awal setiap kali
+menutup panel; di presentasi itu terjadi berkali-kali per kuis.
+Usulan: panggil openerRef.current?.focus() saat panel ditutup, di jalur Esc maupun jalur tombol.
+
+F-48 (HIGH, kesiapan dunia). Seluruh teks keras berbahasa Indonesia, tidak ada lapisan i18n.
+Bukti: kurang lebih 28 literal teks Indonesia di src/App.tsx dan berkas .ts lain, pesan parser
+seluruhnya Indonesia, SOAL_PROMPT 17.889 karakter seluruhnya Indonesia, index.html lang="id",
+tanggal lembar cetak memakai toLocaleDateString('id-ID') (src/App.tsx:255), README berbahasa
+Indonesia.
+Alasan: rencana "dipakai semua sekolah di dunia" berarti bahasa harus bisa diganti tanpa menyentuh
+logika; hari ini bahasa terkunci di dalam JSX dan di dalam string galat.
+Usulan: kumpulkan seluruh teks guru ke satu berkas kamus (satu objek per bahasa), pakai kunci
+stabil, dan setel document.documentElement.lang mengikuti pilihan bahasa.
+
+F-49 (HIGH, kesiapan dunia dan kepercayaan). Dua dari tiga cara impor bergantung pada pihak ketiga
+yang tidak bisa diandalkan di semua negara.
+Bukti: Pembaca tautan memakai https://r.jina.ai/ (src/pastebin.ts:25), jadi teks soal sekolah
+melewati server pihak ketiga tanpa satu baris pemberitahuan di UI. Jalur "Buat soal" membuka
+https://chatgpt.com/ (src/soal-prompt.ts:14) dan membutuhkan akun. Pastebin sendiri tidak
+mengirim CORS, itu sebabnya jalur pembaca ada (komentar src/pastebin.ts:4 sampai 8).
+Alasan: untuk sekolah yang jaringannya memblokir atau membatasi layanan itu, dua dari tiga pintu
+impor mati, dan mengirim naskah soal ke pembaca pihak ketiga perlu setidaknya satu kalimat
+pemberitahuan supaya guru bisa memutuskan.
+Usulan: tulis satu baris di panel Tautan bahwa isi Paste dibaca lewat layanan pihak ketiga,
+sediakan jalur cadangan tanpa pihak ketiga (unggah berkas sudah ada, tinggal disebut lebih
+keras), dan pisahkan prompt AI dari satu vendor (tombol salin prompt sudah ada, jadi guru bisa
+menempelnya di AI apa pun).
+
+F-50 (HIGH untuk higiene dan risiko, R-23 dan R-22). 20 dari 21 GIF di public/ tidak dipakai,
+sebagian berkarakter berhak cipta.
+Bukti: public/*.gif berisi 21 berkas dengan total 1,6 MB. Hanya /mascot.gif yang dirujuk kode
+(src/App.tsx:57). Sisanya termasuk sonic.gif 636 KB, gear.gif 288 KB, mascot2.gif 148 KB,
+panic2.gif 96 KB, goku.gif 88 KB, yellowdog.gif 68 KB, mario.gif, pikachu.gif, naruto.gif,
+sasuke.gif, megaman.gif, trex.gif, ufo.gif. mascot.gif sendiri valid dan tampil (terukur
+natural 120x100, dirender 148x123 px, alt kosong yang benar untuk hiasan).
+Alasan: membawa aset karakter berseri berlisensi ke aplikasi yang ingin dipakai sekolah mana pun
+adalah risiko hukum, dan 1,6 MB bobot repo plus build untuk nol tampilan.
+Usulan: hapus semua kecuali yang benar-benar dipakai, dan ganti mascot.gif dengan gambar milik
+sendiri sebelum aplikasi dibagikan lebih luas.
+
+F-51 (MEDIUM, R-25 non-teks). Garis batas kontrol dan pemisah baris opsi 2,45:1.
+Bukti contrast-check.py: --rule #9AA096 pada kertas #F4F5F1 = 2,45:1, pada lembar #FFFFFF = 2,68:1.
+Tema gelap --rule #4E5760 pada #14181C = 2,43:1, pada lembar #1E242A = 2,13:1. Nilai itu dipakai
+sebagai border .control-btn (src/App.css:1954) dan sebagai pemisah baris .answer-card.
+Alasan: batas di bawah 3:1 menghilang untuk mata penglihatan rendah; ikon di dalam tombol tetap
+terbaca (tinta 16,3:1), jadi yang hilang adalah tepi kontrol dan pemisah baris.
+Usulan: naikkan --rule ke sekitar #6E756B (kertas) dan #5F6A75 (gelap) sampai tembus 3:1, atau
+beri radius dan latar tipis pada tombol supaya tepinya tidak perlu jadi satu-satunya penanda.
+
+F-52 (MEDIUM, R-32). Wilayah live pada timer berbunyi setiap detik.
+Bukti: src/App.tsx:2199-2202 memasang aria-live="polite" dan aria-atomic="true" pada angka
+timer yang berubah tiap detik.
+Alasan: pembaca layar mengantre mengumumkan 15, 14, 13 dan seterusnya sepanjang soal, sehingga
+teks soal justru tertimbun.
+Usulan: heningkan wilayah live dan umumkan hanya pada 10 detik, 5 detik, dan saat waktu habis.
+
+F-53 (MEDIUM, C-4 dan R-27). Teks soal di panel Kunci jawaban dipotong 60 karakter tanpa
+cadangan.
+Bukti: src/App.tsx:2479 memotong q.text pada 60 karakter lalu menambah "...", tanpa title dan
+tanpa aria-label berisi teks penuh. Terukur di panel: "Organ tubuh utama yang berfungsi dalam
+sistem pernapasan man...".
+Alasan: dua soal dengan 60 karakter awal yang sama tidak bisa dibedakan saat guru membaca daftar
+itu cepat-cepat di depan kelas.
+Usulan: beri baris kedua yang membungkus (dua baris penuh) atau pasang title berisi teks penuh.
+
+F-54 (MEDIUM, R-36 dan R-02). Prompt AI berteriak dengan huruf kapital dan bercampur istilah
+Inggris.
+Bukti: SOAL_PROMPT 17.889 karakter (src/soal-prompt.ts:16) memuat seluruh kalimat kapital
+("JANGAN langsung membuat soal", "JANGAN menampilkan semua pertanyaan sekaligus"), sebutan
+"wizard/dialog interaktif", dan pemisah baris "---".
+Alasan: teks ini dibaca dan disalin guru; kapital untuk satu kalimat penuh adalah cara menekankan
+yang paling kasar, dan "wizard" tidak menambah arti bagi guru sekolah.
+Usulan: tegaskan larangan dengan kalimat biasa, ganti "wizard/dialog interaktif" dengan
+"tanya jawab satu per satu", dan sisakan penekanan untuk satu dua baris saja.
+
+F-55 (MEDIUM, kesiapan dunia). Halaman tidak siap dibagikan sebagai tautan.
+Bukti: index.html hanya memuat description. Tidak ada Open Graph atau Twitter card, tidak ada
+theme-color, tidak ada manifest, dan tidak ada service worker.
+Alasan: guru berbagi tautan lewat grup WhatsApp sekolah; tanpa kartu pratinjau tautan muncul
+kosong, dan tanpa manifest aplikasi tidak bisa dipasang di HP atau dibuka lagi tanpa jaringan
+setelah tab ditutup (font sudah luring, jadi ini soal memasang, bukan soal koneksi).
+Usulan: tambah og:title, og:description, og:image, theme-color, dan manifest sederhana.
+
+F-56 (MEDIUM, kesiapan dunia). Font hanya menyediakan subset Latin.
+Bukti: src/main.tsx:5-12 memuat tujuh berkas latin (Plus Jakarta Sans 400 sampai 800 dan Space
+Mono 400, 700), dengan komentar alasan luring untuk kelas Indonesia. Seluruh aturan presentasi
+memakai font ini.
+Alasan: huruf Arab, Sirilik, Vietnam, atau CJK akan jatuh ke font sistem dan metrik baris
+berubah, termasuk pada ukuran 52 px yang justru harus terbaca dari baris belakang.
+Usulan: bukan untuk dikerjakan sekarang, tapi catat bahwa penambahan bahasa berarti penambahan
+subset font luring, dan ukur ulang tabel ukuran di DESIGN.md saat itu terjadi.
+
+F-57 (MEDIUM, R-31 dan C-1). Gaya hidup di dalam JSX, bukan di App.css.
+Bukti: 11 pemakaian style={{ di src/App.tsx, antara lain gaya sebaris pada teks kunci jawaban
+(font, color, flex, lineHeight), pada pemisah <hr>, pada satuan "seconds", dan pada panel
+Pengaturan lanjutan (style display none di 1984 plus document.querySelector di 1970).
+Alasan: AGENTS.md menyatakan semua gaya hidup di App.css; gaya sebaris membuat token tidak bisa
+dicari dengan grep dan memaksa tema kedua mengejar di dua tempat.
+Usulan: pindahkan ke kelas di App.css; sisa gaya sebaris hanya untuk nilai yang benar-benar
+dihitung runtime (misalnya scaleX progres).
+
+F-58 (MEDIUM, kesiapan dunia). "Acak" dan "kunci jawaban" berjalan lokal saja, tanpa jejak untuk
+guru maupun siswa.
+Bukti: kuis berjalan seluruhnya di peramban (tanpa backend), sesi terakhir disimpan di
+localStorage satu slot (src/storage.ts), kunci jawaban dicetak lewat jendela cetak.
+Alasan: untuk pemakaian lintas sekolah, ini justru kekuatan (tanpa data siswa yang keluar dari
+sekolah, tanpa akun). Yang belum ada adalah cara memindahkan satu kuis ke komputer guru lain
+tanpa mengirim berkas .txt lagi.
+Usulan: tombol "Bagikan kuis" yang menyalin tautan berisi soal terkompresi di fragmen URL, jadi
+guru bisa mengirim satu kuis lengkap lewat chat tanpa server dan tanpa akun.
+
+F-59 (MEDIUM, R-27). Keadaan gagal di jalur gambar dan tautan sudah ada, tapi jalur berkas tidak
+punya keadaan memuat yang terlihat.
+Bukti: jalur tautan punya tombol "Mengambil..." dan status per nada (src/App.tsx:1655-1675),
+layar galat impor lengkap, dan panel gambar punya daftar kegagalan. Untuk impor berkas,state importing ada, tetapi tidak ada satu pun tampilan memuat untuk berkas; yang berubah hanya
+bahwa kartu sesi tersimpan disembunyikan selama impor (src/App.tsx:1563).
+Alasan: impor folder berisi puluhan gambar di PC kelas bisa memakan beberapa detik; tanpa tanda
+yang jelas, guru akan menekan tombolnya berulang kali.
+Usulan: tampilkan baris "Memasang gambar N dari M" selama proses, seperti panel gambar.
+
+F-60 (LOW, higiene repo). Sisa berkas kerja ikut terlacak.
+Bukti: prompt.md 9,5 KB (prompt tugas dev fitur lama) terlacak di akar repo, bersama enam dokumen
+penelitian sekitar 180 KB. Yang sudah benar: dist, node_modules, Freebuff.7z, .freebuff, .agents
+diabaikan (.gitignore).
+Alasan: repo yang dibagikan ke guru lain sebaiknya berisi aplikasi dan dokumen yang benar-benar
+dipakai; berkas kerja lama membuat daftar berkas sulit dibaca.
+Usulan: pindahkan dokumen penelitian ke folder docs/ atau keluarkan dari repo, hapus prompt.md.
+
+F-61 (LOW, R-31). Dua nama untuk satu warna, dan catatan kapan alias dihapus belum ada.
+Bukti: src/App.css:24-60 memetakan token --md-sys-color-* ke --ink, --pen, --paper. Token itu
+muncul 126 kali di App.css, dan komentar di atasnya sendiri mencatat "190 aturan" bergantung pada
+lapisan alias tersebut.
+Alasan: perubahan palet harus konsisten di dua lapis, dan tidak ada garis akhir yang tertulis.
+Usulan: tulis satu baris di DESIGN.md bahwa alias dipertahankan sampai jumlah pemakainya nol,
+lalu ganti per layar, bukan sekaligus.
+
+F-62 (LOW, R-20 dan R-31). Tema "Tampilan" memakai ulang kelas bagian "Mode".
+Bukti: bagian pilih tema memakai <div className="mode-section"> dan .mode-card yang sama dengan
+bagian Mode (src/App.tsx:1886 untuk Mode dan 1914 untuk Tampilan).
+Alasan: dua keputusan yang berbeda (cara penilaian dan warna layar) berbagi nama kelas yang sama,
+jadi perubahan gaya pada satu bagian ikut mengubah bagian lain.
+Usulan: pisahkan menjadi .display-section dengan kelas kartu sendiri, walaupun tampilannya
+identik sekarang.
+
+F-63 (LOW, R-19). MOTION dinyatakan, tapi tidak ada pilihan bagi guru untuk menenangkannya.
+Bukti: DESIGN.md menyatakan dial MOTION 2; animasi yang ada: masuk pertanyaan, tanda pena,
+terbangnya kartu jawaban, denyut timer, tirai hitung mundur, tirai transisi. Blok
+prefers-reduced-motion mematikan semuanya mengikuti setelan sistem.
+Alasan: proyektor kelas dan mata siswa peka gerak berbeda-beda, dan setelan sistem di PC sekolah
+biasanya tidak pernah disentuh.
+Usulan: satu sakelar "Gerak: penuh / tenang" di Pengaturan lanjutan yang memasang atribut di
+root, lalu blok reduced-motion yang sudah ada tinggal dipakai ulang untuk nilai "tenang".
+
+--------------------------------------------------------------------------
+TEKS YANG TIDAK PENTING (bagian khusus atas permintaan)
+
+Ini daftar teks yang bisa dihapus atau dipendekkan tanpa kehilangan satu pun informasi yang
+dibutuhkan guru. Setiap baris menyebut lokasinya.
+
+1. "Presentasi kuis kelas" (kepala aplikasi, muncul di ketiga layar). Mengulang nama produk dan
+   tidak memberi tahu apa pun yang belum terlihat. Hapus, atau ganti dengan yang berubah menurut
+   layar ("Impor soal", "Siap ditampilkan", "Sedang berjalan").
+2. "Ikuti format template" (butir terakhir daftar galat impor). Bukan aturan, dan tombol "Lihat
+   template" persis di bawahnya sudah mengatakan hal yang sama. Hapus butirnya.
+3. "Belum ada tautan." (status panel Tautan sebelum ada aksi). Status yang mengatakan tidak ada
+   apa-apa. Kosongkan, atau sembunyikan statusnya sampai ada aksi.
+4. "Soal pilihan ganda dengan opsi A-D" (petunjuk timer Pilihan Ganda). Mengulang label di
+   atasnya dan aturan format di layar impor. Hapus.
+5. "Siswa butuh waktu lebih untuk menjawab" (petunjuk timer Isian Singkat). Membenarkan hal yang
+   sudah jelas dari namanya. Hapus, atau ganti dengan angka yang berguna ("jawaban diucapkan,
+   bukan diketik").
+6. "Cocok untuk ujian harian." (keterangan kartu mode Penilaian harian). Mengulang nama modenya.
+   Sisakan kalimat pertama yang benar-benar membedakan.
+7. "Urutan soal diacak setiap kali kuis dimulai" (keterangan sakelar Acak urutan soal). Mengulang
+   labelnya. Kalau mau berguna, tulis yang tidak terlihat: "ubah hanya berlaku saat kuis dimulai,
+   bukan pada pratinjau dan lembar cetak".
+8. "15 detik" (chip di samping jenis soal pada layar presentasi). Mengulang timer besar 60 cm di
+   atasnya. Hapus chip itu; sisa waktu sudah dibaca dari timer dan relnya.
+9. "Mode harian" / "Mode latihan" (label di bar kontrol presentasi). Mengulang pilihan yang baru
+   saja dibuat guru di layar Siap, dan di layar proyektor itu menjadi elemen yang tidak berguna
+   bagi siswa. Cukup tampilkan ketika berbeda dari terakhir, atau pindahkan ke panel kunci.
+10. Petunjuk drop zone (tiga kalimat: aturan nomor, opsi a sampai d, Answer, baris Image, folder)
+    kini berbenturan dengan daftar empat aturan di layar galat dan dengan berkas template yang
+    bisa diunduh. Sisakan satu kalimat dan arahkan ke "Unduh template" untuk rinciannya.
+11. Paragraf penjelasan Buat soal (tiga klausa, termasuk istilah teknis "code block"). Ini
+    petunjuk alur yang dibaca sekali lalu tidak pernah lagi, dan menempati ruang di setiap
+    kunjungan. Pindahkan ke balon bantuan satu baris, atau tampilkan hanya sebelum pemakaian
+    pertama.
+12. "Soal berhasil dibaca" + "23 soal siap ditampilkan" (kartu sukses) langsung digantikan kepala
+    layar Siap yang menulis "Siap ditampilkan" dan "23 soal". Dua kalimat identik dalam dua detik.
+    Hapus kartu sukses, atau pakai untuk hal yang benar-benar baru (misalnya "3 gambar belum
+    dipasang").
+13. "Soal yang sudah tampil tetap tersimpan sebagai sesi terakhir." (kalimat kedua dialog Keluar).
+    Ini urusan penyimpanan internal, bukan urusan guru. Kalimat pertama sudah cukup. Sekalian:
+    dialog itu menyapa dengan "kamu", sementara seluruh aplikasi memakai nada netral.
+14. "Classroom Quiz Player" (judul tab peramban). Ini teks yang paling sering dibaca pengguna
+    (tab, riwayat, hasil pencarian), dan satu-satunya yang berbahasa Inggris. Samakan dengan
+    bahasa antarmuka.
+15. Huruf kapital penuh di SOAL_PROMPT ("JANGAN langsung membuat soal" dan sekitar selusin
+    kalimat serupa). Kapital tidak menambah kepatuhan model, dan guru membaca teks ini.
+16. Sebutan "wizard/dialog interaktif" (SOAL_PROMPT). Istilah teknis asing untuk hal yang bisa
+    ditulis "tanya satu per satu".
+
+Yang sengaja TIDAK saya masukkan ke daftar ini, walaupun panjang: pesan galat parser (misalnya
+"Soal 3 (pilihan ganda) belum lengkap. Perlu 4 opsi A sampai D dan satu baris Answer:")
+karena panjangnya sepadan dengan gunanya, pesan galat tautan karena menyebut jalan keluar
+("pakai tab Tempel teks"), dan status "Mengambil..." karena sesuai.
+
+--------------------------------------------------------------------------
+AGAR LEBIH FUN (bagian khusus atas permintaan)
+
+Yang sudah dimiliki sekarang, dan sebaiknya dipertahankan
+- Hitung mundur 3, 2, 1, "Mulai" sebelum soal pertama.
+- Tanda pena: centang digambar, baris pilihan naik ke tengah, dan satu-satunya elemen blur
+  dipakai untuk menyembunyikan soal di belakang jawaban.
+- Rel timer bergaris satu per detik, jadi kelas bisa menghitung mundur sendiri.
+- Tujuh isyarat bunyi WebAudio tanpa berkas audio (mulai, soal baru, peringatan, hitung mundur,
+  waktu habis, transisi, selesai), semuanya diekspor dari src/audio.ts.
+- Mascot GIF di layar selesai.
+Semua itu, kecuali mascot, bekerja untuk guru. Siswa tidak menyentuh apa pun.
+
+F-64 (MEDIUM, produk). Momen hadiahnya terlalu kecil, dan ada di satu tempat saja.
+Bukti terukur: layar selesai menampilkan mascot 148x123 px di atas panggung 1440x900 (gambar
+sumbernya memang hanya 120x100, jadi tidak bisa diperbesar tanpa pecah). Selebihnya hanya dua
+baris teks dan tombol.
+Alasan: layar kelas ini dibaca dari 6 sampai 8 meter. Sebuah elemen 148 px tidak sampai ke baris
+belakang, jadi momen "Kuis selesai" terasa seperti pemberitahuan, bukan perayaan.
+Usulan: satu momen perayaan berskala layar (angka besar, gerak yang jelas, bunyi selesai),
+dan gambar perayaan berukuran minimal 600 px agar tidak pecah di TV 1080p.
+
+F-65 (MEDIUM, produk). Tidak ada kenaikan ketegangan dan tidak ada nilai untuk siswa.
+Bukti: tidak ada satu pun jejak poin, skor, bintang, atau tim di kode (pencarian kata kunci
+tersebut di src tidak menemukan apa pun). README menyatakan siswa menjawab lisan atau di buku,
+aplikasi tidak menilai jawaban.
+Alasan: yang membuat kuis kelas menyenangkan bukan animasinya, melainkan ketegangan yang naik
+(berapa detik lagi), kejutan (jawaban mana yang benar), dan pengakuan (tim mana yang menang).
+Ketiganya bisa dihadirkan tanpa mengubah arsitektur: guru tetap satu-satunya pengguna yang
+menyentuh layar.
+Usulan yang tidak menuntut backend dan menghormati privasi siswa
+1. Papan poin tim di bar kontrol: dua sampai empat tim, guru menekan tambah kurangi dengan
+   keyboard 1 sampai 4; nilainya hanya di layar, tidak disimpan.
+2. Momen benar atau salah yang lebih keras: setelah jawaban dibuka, baris yang benar diberi
+   gerak dan bunyi yang membedakan, bukan hanya warna dan centang.
+3. Stopwatch "jawaban pertama" satu kali klik, untuk soal yang dibacakan cepat.
+4. Ringkasan akhir: jumlah soal, waktu total, jumlah soal bergambar, dan pilihan pengulangan.
+5. Satu kejutan kecil yang pantas untuk kelas: misalnya mascot yang muncul di antara soal saat
+   sisa waktu tinggal 5 detik, bukan hanya di akhir.
+
+F-66 (MEDIUM, produk, kesiapan dunia). Tidak ada cara memindahkan kuis dari satu guru ke guru lain
+di sekolah sebelah.
+Bukti: kuis hidup di satu berkas .txt yang diimpor, sesi terakhir di localStorage satu slot.
+Alasan: cara termurah menyebarkan aplikasi ini ke sekolah lain adalah satu guru mengirim satu
+kuis ke guru lain lewat grup, lalu guru itu memakainya di kelasnya sendiri besok.
+Usulan: tombol "Bagikan kuis" yang menyalin satu tautan berisi soal di fragmen URL (tanpa server),
+plus template siap diunduh yang sudah ada sekarang.
+
+--------------------------------------------------------------------------
+YANG SUDAH KUAT, JANGAN DIUBAH SAAT MEMPERBAIKI
+
+- Palet "Lembar" (kertas, tinta, pena) dengan alasan tertulis, dan tema gelap yang menaikkan pena
+  ke coral justru karena merah tema terang hanya 2,38:1 di atas lembar gelap (komentar
+  src/App.css:150-155). Perhitungan kontras teks di kedua tema lulus (diukur, lihat angka kunci).
+- Nol em dash di src dan index.html.
+- Font dipaketkan sendiri, tanpa CDN, dengan alasan kelas luring. Ini keunggulan yang jarang.
+- Blur dipakai tepat sekali, untuk satu alasan yang ditulis di DESIGN.md.
+- Kunci jawaban cetak dipindahkan ke document.body lewat portal supaya tidak terpotong saat
+  dicetak, dan blok cetak memakai color-scheme terang.
+- Penanganan Escape berlapis (zoom, dialog keluar, kunci jawaban) dengan urutan yang ditulis
+  sebagai komentar, plus fokus otomatis ke tombol aman ("Batal", "Tutup kunci jawaban").
+- Cincin fokus global tiga px yang sengaja tidak dihapus, termasuk pengecualian untuk input
+  sakelar yang tidak terlihat.
+- Keadaan kosong, galat, dan sedang memuat sudah ada di semua jalur impor, dengan nada bicara
+  yang membedakan kabar jalan dari galat.
+- Ikon digambar sendiri (src/icons.tsx) dan relevan dengan isinya, bukan set ikon pustaka.
+- Tidak ada klaim statistik, testimoni, harga, atau tautan navigasi palsu. Konsol bersih:
+  hanya pesan dev Vite dan informasi React DevTools.
+
+--------------------------------------------------------------------------
+BELUM DIVERIFIKASI (jangan ditulis lulus sebelum dijalankan)
+
+- prefers-reduced-motion tidak bisa ditirukan di peramban harness ini. Blok CSS-nya ada dan
+  mematikan animasi masuk, tanda pena, denyut timer, dan delay; tapi belum ada bukti tayang.
+- Peramban selain Chromium: Firefox dan Safari belum diuji, padahal aturan memakai min(), max(),
+  color-mix(), dan dvh.
+- Cetak sungguhan: lembar kunci jawaban diperiksa dari kode dan CSS saja, belum lewat pratinjau
+  cetak atau printer.
+- Perbesaran teks 200 persen diukur pada layar Siap dan Impor (tidak ada luberan, tidak ada yang
+  terpotong, isi tetap bisa digulir). Layar presentasi belum diukur pada 200 persen, padahal
+  justru di sana ada overflow hidden dan sudah ada pemotongan 38 px pada ukuran normal.
+- Perangkat sentuh sungguhan dan papan ketik layar (keyboard HP menutup kolom isian) belum diuji.
+- Seluruh 23 soal kuis contoh belum diukur satu per satu; yang diukur soal 1, 3, dan 20.
+- Berbagi layar Windows pada proyektor 1366x768 yang sebenarnya belum diuji, hanya ukuran
+  jendelanya.
+
+--------------------------------------------------------------------------
+USULAN URUTAN KERJA
+
+Tahap 1, sebelum dibagikan lebih luas (murah dan menutup risiko)
+1. F-50 hapus GIF yang tidak dipakai dan berkarakter berlisensi.
+2. F-40 samakan bahasa, termasuk pesan galat parser dan judul tab.
+3. F-46 bungkus daftar galat dengan <ul>.
+4. F-42 dan F-41 perbaiki keadaan sakelar (aria-expanded, label kotak centang).
+5. F-47 kembalikan fokus ke tombol pembuka.
+6. F-63 tambah sakelar gerak, tanpa menghapus blok reduced-motion.
+
+Tahap 2, kualitas kelas
+7. F-44 hentikan pemotongan baris opsi di layar pendek.
+8. F-43 naikkan target sentuh ke 44 px di ponsel.
+9. F-45 dan F-52 rapikan layar selesai dan wilayah live timer.
+10. F-51 naikkan kontras garis batas ke 3:1.
+11. Daftar "teks yang tidak penting" di atas, mulai dari nomor 1, 8, dan 12.
+
+Tahap 3, arah produk
+12. F-48 kumpulkan teks ke satu kamus bahasa.
+13. F-49 pemberitahuan pihak ketiga plus jalur cadangan.
+14. F-55 dan F-58 siapkan halaman untuk dibagikan dan untuk dipasang.
+15. F-64, F-65, dan F-66 momen perayaan berskala layar, papan poin tim, dan berbagi kuis.
+
+Catatan penutup
+Audit ini tidak mengubah satu baris kode pun. Setelah pemilik produk memilih nomor yang akan
+dikerjakan, perbaikannya dikerjakan satu per satu dan setiap perbaikan diukur ulang dengan cara
+yang sama seperti di bagian "Cara mengukur", lalu ditulis sebagai laporan susulan.
+
+==========================================================================
+LAPORAN SUSULAN, 2026-10-13
+Tahap 1 dari "Usulan urutan kerja" dikerjakan, ditambah butir teks 1, 2, 4, 5, 6, 7, 8, 12, 13,
+dan 14. Tidak ada temuan Tahap 2 dan Tahap 3 yang disentuh.
+
+Cara memverifikasi (sama seperti audit)
+- npm run build exit 0, npm run lint exit 0 (8 peringatan lama, jumlahnya tidak berubah: empat di
+  src/parser.ts, empat di src/App.tsx).
+- Peramban: dev server Vite 127.0.0.1:5175, kuis contoh src/demo.ts, Chromium.
+- Keadaan sakelar diperiksa dengan klik atau tekan tombol yang nyata. Nilai fokus dibaca 250 ms
+  sesudah aksi, karena pemulihan fokus memakai requestAnimationFrame dan pembacaan sesaat memang
+  masih melihat BODY.
+
+STATUS PER TEMUAN TAHAP 1
+
+F-50 SELESAI. 20 GIF yang tidak dirujuk kode dihapus dari public/ (deer, gear, goku, mario,
+mascot2, megaman, megamanrun, naruto, panic, panic2, pikachu, pikachu2, removedog, rotate, sasuke,
+sonic, stickrun, trex, ufo, yellowdog). public/ turun dari 1,6 MB jadi 60 KB dan hanya
+public/mascot.gif yang tersisa. Satu baris kode masih menunjuk /mascot.gif (src/App.tsx:57) dan
+build tetap hijau, jadi tidak ada rujukan mati. Catatan: usulan mengganti mascot.gif dengan gambar
+milik sendiri belum dikerjakan.
+
+F-40 SELESAI. aria-label kotak durasi jadi "Pilihan Ganda dalam detik", teks di sebelahnya jadi
+"detik", preset jadi "15 detik" sampai "180 detik" (terukur di peramban). Judul tab jadi
+"QuizBoard - Papan Kuis Kelas" dan meta description ikut Indonesia. Pesan galat catch-all parser
+kini "Berkas ini belum bisa dibaca sebagai soal. Periksa formatnya sebentar, lalu impor ulang."
+(src/parser.ts). Banner run.bat juga disamakan. Sisa kata "seconds" hanya ada di komentar kode
+berbahasa Inggris, bukan teks yang dibaca guru.
+
+F-46 SELESAI. Pembungkus daftar aturan di layar galat kini <ul className="import-error__list">,
+jadi tiga <li> yang tersisa punya semantik daftar. Butir "Ikuti format template" dihapus (butir
+teks nomor 2), karena tombol "Lihat template" persis di bawahnya sudah mengatakan hal yang sama.
+
+F-41 SELESAI. Empat baris sakelar bunyi kini <label className="sound-checkbox-row">, jadi tiap
+input punya nama aksesibel dari teksnya sendiri. Terukur: setiap baris 44 px tinggi, dan mengklik
+teks "Peringatan waktu" benar-benar mengubah checked dari true ke false. Kotak inputnya tetap
+20x20 px; yang diperbesar adalah area tekan barisnya.
+
+F-42 SELESAI. Panel Pengaturan lanjutan digerakkan state React, bukan document.querySelector plus
+gaya sebaris. Terukur: saat tertutup aria-expanded="false" dan panel hidden; sesudah diklik
+aria-expanded="true", panel display flex, dan panah dapat kelas --open. aria-controls menunjuk
+id="advanced-settings-panel".
+
+F-47 SUDAH SELESAI SEBELUM RONDE INI dan pengukuran di audit sebelumnya keliru. Pemulihan fokus ke
+tombol pembuka sudah ada di closeAnswerKey dan closeExitDialog, tetapi lewat requestAnimationFrame,
+jadi pembacaan activeElement sesaat sesudah Escape memang masih BODY. Diukur ulang dengan jeda
+250 ms: sesudah Escape pada Kunci jawaban, fokus ada di tombol "Buka kunci jawaban"; pada dialog
+Keluar, fokus ada di tombol "Keluar dari presentasi". Yang benar-benar kurang adalah panel Gambar:
+penutupannya tidak mengembalikan fokus. Itu ditambahkan (closeMediaPanel plus ref tombol pembuka),
+dan terukur fokus kembali ke tombol "Periksa gambar".
+
+F-63 SELESAI. Sakelar "Gerak tenang" di Pengaturan lanjutan memasang data-motion="calm" di root dan
+menyimpannya di localStorage pada slot sendiri, di luar sesi kuis seperti tema. CSS memakai ulang
+deklarasi prefers-reduced-motion yang sudah ada untuk selektor atribut itu, jadi gerak tidak punya
+dua kontrak. Terukur: sesudah sakelar dinyalakan, animation-duration elemen animasi jadi 1e-05s
+(0,01 ms) dan atribut root jadi "calm", lalu sakelar dikembalikan ke "full" sesudah uji. Batas:
+jalur prefers-reduced-motion dari setelan sistem masih belum bisa ditirukan di harness ini.
+
+TEKS YANG TIDAK PENTING
+Dikerjakan: butir 1 (subjudul kepala jadi "Impor soal" dan "Siap ditampilkan"), butir 2 (lihat
+F-46), butir 4 (petunjuk timer Pilihan Ganda dihapus), butir 5 (diganti "Jawaban diucapkan, bukan
+diketik"), butir 6 (kartu Penilaian harian tinggal satu kalimat), butir 7 (keterangan Acak urutan
+soal kini menulis yang tidak terlihat: "Berlaku saat kuis dimulai, tidak pada pratinjau atau lembar
+cetak"), butir 8 (chip "15 detik" di layar presentasi dihapus, dan .question-type-chip--timer
+terukur sudah tidak ada), butir 12 (kartu sukses tidak lagi mengulang kepala layar Siap: judulnya
+"Membuka layar Siap", isinya jumlah gambar yang belum dipasang atau jumlah soal), butir 13 (dialog
+Keluar tinggal satu kalimat dan sapaan "kamu" hilang), butir 14 (lihat F-40).
+Sengaja belum: butir 3, 9, 10, 11, 15, 16.
+
+TAMBAHAN KECIL DI LUAR DAFTAR
+- Sakelar Acak urutan soal, Acak pilihan jawaban, dan Bunyi ternyata juga tidak punya nama
+  aksesibel, karena input-nya tidak dibungkus teks. Ketiganya diberi aria-label. Ini temuan
+  sekeluarga F-41 yang belum tercatat di audit.
+- Alias token --md-sys-color-* sekarang punya catatan di DESIGN.md: dipertahankan sampai pemakainya
+  nol, diganti per layar (F-61).
+
+DESIGN.md DIPERBARUI
+- F-06 (21 GIF maskot) ditutup: yang tidak dipakai dihapus, sisanya mascot.gif.
+- F-63 dicatat di bagian Dial dan di bagian Gerak.
+- Kalimat "kondisi saat ini belum memenuhi aturan voice" diganti: yang tersisa bukan lagi campur
+  bahasa dalam satu layar, melainkan i18n (F-48).
+- Pertanyaan pemilik soal nasib GIF di "Yang belum diputuskan pemilik" ditandai selesai.
+- Catatan alias token (F-61) ditambahkan di bagian Palet.
+
+UKURAN BARU DI LAYAR PRESENTASI (1366x768, kuis contoh, seluruh 23 soal disapu satu per satu)
+- Soal 20: isi .question-area meluber 38 px, sama dengan angka audit.
+- Soal 23: meluber 45 px. Ini yang terburuk, dan belum pernah tercatat di audit mana pun sebelum
+  ini, karena audit lama hanya mengukur soal 1, 3, dan 20.
+- 21 soal lain: 0 px.
+- Menghapus chip "15 detik" tidak mengubah pemotongan ini: tinggi baris meta ditentukan chip jenis
+  soal, bukan chip timer.
+
+BELUM DIKERJAKAN (tetap terbuka)
+F-43, F-44, F-45, F-48, F-49, F-51, F-52, F-53, F-54, F-55, F-56, F-57, F-58, F-59, F-60, F-62,
+F-64, F-65, F-66, F-61 (catatan sudah ditulis, penggantian token belum), dan butir teks 3, 9, 10,
+11, 15, 16.

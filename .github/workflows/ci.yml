@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+          cache: npm
+
+      - name: Pasang dependensi
+        run: npm ci
+
+      # --deny-warnings: selama ada warning permanen, warning baru tidak akan terlihat.
+      - name: Lint
+        run: npm run lint -- --deny-warnings
+
+      - name: Tes parser
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Ukuran bundle
+        run: node scripts/check-bundle-size.mjs

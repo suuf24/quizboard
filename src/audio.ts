@@ -2,19 +2,38 @@
 // Uses oscillators to generate clean, classroom-appropriate sounds
 
 let audioCtx: AudioContext | null = null;
+let audioBlocked = false;
 
-function getAudioContext(): AudioContext {
+/**
+ * Konteks audio, atau null kalau peramban menolaknya. Penolakan itu nyata: peramban tanpa
+ * dukungan Web Audio, kebijakan autoplay, atau perangkat yang tidak punya keluaran suara semuanya
+ * berakhir di sini. Dulu galatnya hanya muncul di konsol sementara sakelar bunyi tetap terlihat
+ * menyala, jadi guru mengira presentasinya hening karena kesalahan lain.
+ */
+function getAudioContext(): AudioContext | null {
+  if (audioBlocked) return null;
   if (!audioCtx) {
-    audioCtx = new AudioContext();
+    try {
+      audioCtx = new AudioContext();
+    } catch {
+      audioBlocked = true;
+      return null;
+    }
   }
   if (audioCtx.state === 'suspended') {
-    audioCtx.resume();
+    audioCtx.resume().catch(() => {});
   }
   return audioCtx;
 }
 
-export function initAudio() {
-  getAudioContext();
+/** Mengembalikan false kalau bunyi tidak bisa dipakai di perangkat ini. */
+export function initAudio(): boolean {
+  return getAudioContext() !== null;
+}
+
+/** true kalau peramban sudah menolak audio; dipakai layar Siap dan presentasi untuk memberi kabar. */
+export function isAudioBlocked(): boolean {
+  return audioBlocked;
 }
 
 function playTone(
@@ -25,24 +44,30 @@ function playTone(
   delay: number = 0
 ) {
   const ctx = getAudioContext();
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
+  if (!ctx) return;
 
-  osc.type = type;
-  osc.frequency.setValueAtTime(frequency, ctx.currentTime + delay);
+  try {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
 
-  gain.gain.setValueAtTime(0, ctx.currentTime + delay);
-  gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + delay + 0.02);
-  gain.gain.exponentialRampToValueAtTime(
-    0.001,
-    ctx.currentTime + delay + duration
-  );
+    osc.type = type;
+    osc.frequency.setValueAtTime(frequency, ctx.currentTime + delay);
 
-  osc.connect(gain);
-  gain.connect(ctx.destination);
+    gain.gain.setValueAtTime(0, ctx.currentTime + delay);
+    gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + delay + 0.02);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      ctx.currentTime + delay + duration
+    );
 
-  osc.start(ctx.currentTime + delay);
-  osc.stop(ctx.currentTime + delay + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(ctx.currentTime + delay);
+    osc.stop(ctx.currentTime + delay + duration);
+  } catch {
+    // Satu nada yang gagal tidak boleh menghentikan soal berikutnya.
+  }
 }
 
 // Short positive sound - quiz start

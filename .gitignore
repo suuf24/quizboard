@@ -21,6 +21,10 @@ dist-ssr
 
 # Arsip pemasang aplikasi, tidak ikut diunggah ke repositori
 Freebuff.7z
+SemiFinal.zip
+
+# Keluaran video promosi (render, frame, cache): hasil generate, bukan sumber
+brag-output-*/
 
 # Editor directories and files
 .vscode/*
@@ -32,3 +36,6 @@ Freebuff.7z
 *.njsproj
 *.sln
 *.sw?
+
+# Hasil pemeriksaan peramban (tangkapan layar dan profil Chrome sementara)
+.browser-check/
